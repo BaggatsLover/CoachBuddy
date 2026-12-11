@@ -1,0 +1,11 @@
+# sistema
+.DS_Store
+
+# segreti: non vanno mai su GitHub
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+
+# impostazioni locali di Claude Code
+.claude/

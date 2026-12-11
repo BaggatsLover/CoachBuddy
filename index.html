@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Coach Buddy</title>
+<meta name="description" content="App di squadra per il lacrosse: il coach registra gli esercizi di ogni allenamento e i giocatori lasciano a fine sessione un questionario rapido o un commento.">
+<meta name="theme-color" content="#c8102e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='19' fill='%23c8102e'/%3E%3Cpath d='M11 30 26 9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='27' cy='27' r='5' fill='%23f4c20d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the bench-side clipboard: direct, sporty, quick to use with cold hands after training
+   IDEA: the coach's tactics board, a lacrosse field you write on
+   PICTURE: top-down lacrosse field whose three zones light up with the team's ratings
+   COLOUR and TYPE: Milano red, ink, turf green, ball yellow on white; Barlow Condensed for titles, Barlow for text
+   LAYOUT: sticky bar with tabs, one working view at a time, phone-first single column widening to two */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111317);--ink:light-dark(#15171c,#eef0f2);--soft:light-dark(#5d636e,#a3a9b3);--card:light-dark(#f4f5f7,#1b1e24);--line:light-dark(#dfe2e7,#2c313a);--red:light-dark(#c8102e,#ff4459);--green:light-dark(#2e7d4f,#4fb57a);--yellow:#f4c20d;--orange:#e07a1f;--blue:light-dark(#1d5fa8,#5b9be0);--field:light-dark(#eef4ef,#16201a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:28px}h3{font-size:21px}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--red);color:#fff}
+.top .in{max-width:1240px;margin:0 auto;padding:10px max(5vw,16px) 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand b{font:700 25px/1 "Barlow Condensed",sans-serif;display:block}
+.brand small{font-size:13px;opacity:.9}
+.role{display:flex;background:rgba(0,0,0,.22);border-radius:999px;padding:3px}
+.role button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:999px;min-height:38px;cursor:pointer;font-weight:600}
+.role button[aria-pressed=true]{background:#fff;color:var(--red)}
+.tabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;color:#fff;text-decoration:none;padding:12px 14px;font-weight:600;border-bottom:4px solid transparent;opacity:.85}
+.tabs a[aria-current=page]{border-color:var(--yellow);opacity:1}
+.note{background:var(--yellow);color:#15171c;padding:8px max(5vw,16px);font-size:15px}
+.out{border:1.5px solid rgba(255,255,255,.7);background:none;color:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-weight:600;cursor:pointer}
+.gate{position:fixed;inset:0;z-index:10;background:rgba(10,12,16,.6);display:grid;place-items:center;padding:16px}
+.gate form{background:var(--bg);color:var(--ink);border-radius:18px;padding:24px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.check{display:flex;gap:10px;align-items:center;font-weight:500}.check input{width:22px;min-height:22px}
+</style>
+<header class="top">
+ <div class="in">
+  <div class="brand">
+   <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M11 30 26 9" stroke="#15171c" stroke-width="3" stroke-linecap="round"/><path d="M24 7c4-2 9 1 8 6-1 3-4 4-7 3" fill="none" stroke="#15171c" stroke-width="2.5"/><circle cx="27" cy="27" r="5" fill="#f4c20d"/></svg>
+   <div><b>The Coach Buddy</b><small>Lacrosse Milano Baggataway</small></div>
+  </div>
+  <div class="role" role="group" aria-label="Chi sta usando l'app">
+   <button type="button" data-role="player" aria-pressed="true">Giocatore</button>
+   <button type="button" data-role="coach" aria-pressed="false">Coach</button>
+  </div>
+  <button type="button" id="logout" class="out" hidden>Esci</button>
+  <nav class="tabs" aria-label="Sezioni">
+   <a href="#dashboard" data-v="dashboard">Dashboard</a>
+   <a href="#allenamento" data-v="allenamento" class="co">Allenamento</a>
+   <a href="#feedback" data-v="feedback" id="tab-fb">Il mio feedback</a>
+   <a href="#storico" data-v="storico">Storico</a>
+   <a href="#squadra" data-v="squadra" class="co">Squadra</a>
+  </nav>
+ </div>
+</header>
+<div class="note" id="note" role="status" hidden></div>
+<div class="gate" id="gate" hidden><form id="g-form" novalidate aria-labelledby="g-title">
+ <h2 id="g-title">Accesso staff</h2>
+ <p class="hint" id="g-lead">Solo per i coach. Le valutazioni dei coach sono cifrate con questa password: i giocatori non possono leggerle.</p>
+ <label>Chi sei<select id="g-who"></select></label>
+ <label id="g-otherl" hidden>Il tuo nome<input id="g-other" autocomplete="name"></label>
+ <label>Password<input id="g-pw" type="password" autocomplete="current-password"></label>
+ <label id="g-pw2l" hidden>Ripeti la password<input id="g-pw2" type="password" autocomplete="new-password"></label>
+ <label class="check"><input type="checkbox" id="g-rem"> Ricorda su questo telefono</label>
+ <div class="actions"><button class="btn primary" type="submit" id="g-go">Entra</button><button class="btn ghost" type="button" id="g-x">Annulla</button></div>
+ <p class="msg" id="g-msg" role="status"></p>
+</form></div>
+
+<style>
+.sheet{background:var(--card);border-radius:16px;padding:clamp(16px,3vw,28px);display:grid;gap:18px;max-width:760px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input,select,textarea{font-size:16px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{resize:vertical;line-height:1.45}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.lead{color:var(--soft);margin:0 0 18px;max-width:60ch}
+.btn{border:2px solid var(--ink);background:none;border-radius:999px;padding:10px 20px;min-height:44px;font-weight:700;cursor:pointer}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.q{display:grid;gap:6px}
+.ql{font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 44px;min-height:46px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;font:700 19px "Barlow Condensed",sans-serif;cursor:pointer}
+.seg button.skip{flex:0 1 auto;font:600 14px Barlow,sans-serif;padding:0 12px;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.talk{display:flex;gap:8px;align-items:flex-start}
+.mic{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center}
+.mic.on{background:var(--ink);color:var(--bg);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--red) 30%,transparent)}}
+.hint{font-size:14px;color:var(--soft);margin:0}
+.msg{margin:0;font-weight:600}
+.msg.ok{color:var(--green)}.msg.err{color:var(--red)}
+</style>
+<main>
+<section class="view band" id="v-feedback" hidden>
+ <h1 id="fb-title">Com'è andato l'allenamento?</h1>
+ <p class="lead" id="fb-lead">Trenta secondi: tocca i numeri e, se vuoi, lascia un commento a voce o scritto.</p>
+ <form class="sheet" id="fb-form" novalidate>
+  <div class="row2">
+   <label>Allenamento<select id="fb-session"></select></label>
+   <label><span id="fb-plabel">Chi sei</span><select id="fb-player"></select></label>
+  </div>
+  <div id="fb-q" class="areas"></div>
+  <div><h3 id="fb-ah">La tua prestazione per area</h3><div id="fb-areas" class="areas"></div></div>
+  <div class="q">
+   <label for="fb-comment" id="fb-clabel">Il tuo commento</label>
+   <div class="talk"><textarea id="fb-comment" rows="4" placeholder="Cosa ti è piaciuto, cosa non hai capito, come ti sentivi…"></textarea><button type="button" class="mic" data-mic="fb-comment" aria-label="Detta il commento" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg></button></div>
+   <p class="hint micfb">Il tuo commento lo leggono solo lo staff e tu. Sul telefono puoi anche usare il microfono della tastiera.</p>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit" id="fb-send">Invia feedback</button><p class="msg" id="fb-msg" role="status"></p></div>
+ </form>
+</section>
+
+<style>
+.drill{display:grid;grid-template-columns:12px minmax(0,150px) minmax(0,1fr) 76px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.drill .notes{grid-column:2/5}
+.drill .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.drill button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;cursor:pointer;font-size:20px}
+@media(max-width:600px){.drill{grid-template-columns:12px minmax(0,1fr) 70px 44px}.drill [data-f=name]{grid-column:2/5;grid-row:2}.drill .notes{grid-column:2/5;grid-row:3}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tbar{display:flex;height:18px;border-radius:9px;overflow:hidden;background:var(--line)}
+.tbar span{background:var(--c)}
+.tmeta{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:4px}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px}
+.thumbs figure{position:relative;margin:0;width:96px;height:96px;border-radius:10px;overflow:hidden;border:1.5px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:18px;cursor:pointer}
+</style>
+<section class="view band" id="v-allenamento" hidden>
+ <h1 id="se-title">Nuovo allenamento</h1>
+ <p class="lead">Racconta a voce cosa avete fatto: Coach Buddy lo trasforma in una lista di esercizi da controllare e salvare nello storico.</p>
+ <form class="sheet" id="se-form" novalidate>
+  <div class="row2">
+   <label>Data<input type="date" id="se-date"></label>
+   <label>Durata (min)<input type="number" id="se-dur" value="90" min="15" max="240" inputmode="numeric"></label>
+  </div>
+  <label>Focus dell'allenamento<input id="se-name" placeholder="Es. Uscite difensive e transizioni"></label>
+  <div class="q">
+   <label for="se-talk">Racconta l'allenamento</label>
+   <div class="talk"><textarea id="se-talk" rows="4" placeholder="Es. 10 minuti di riscaldamento con corsa e mobilità, 15 di atletica con scatti e cambi di direzione, poi passaggi a coppie con la stecca…"></textarea><button type="button" class="mic" data-mic="se-talk" aria-label="Detta l'allenamento" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg></button></div>
+  </div>
+  <div class="q" id="se-photo">
+   <span class="ql">Oppure una foto o un file degli esercizi</span>
+   <div class="actions"><button type="button" class="btn" id="se-pick"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px;margin-right:6px"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Scatta o carica</button><input type="file" id="se-file" accept="image/*,.txt,text/plain" multiple hidden></div>
+   <div class="thumbs" id="se-thumbs"></div>
+   <p class="hint">Un foglio scritto a mano, la lavagnetta o uno screenshot delle note del telefono, fino a 4 immagini. Puoi unirli al racconto a voce.</p>
+  </div>
+  <div class="actions"><button type="button" class="btn primary" id="se-ai">Trasforma in esercizi</button><p class="msg" id="se-aimsg" role="status"></p></div>
+  <div><h3>Esercizi</h3><div class="tbar" id="se-bar"></div><div class="tmeta"><span id="se-sum"></span><span id="se-left"></span></div>
+   <div id="se-drills"></div>
+   <p class="hint" style="margin-top:12px">Aggiungi a mano:</p>
+   <div class="chips" id="se-add"></div>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Salva allenamento</button><button class="btn ghost" type="button" id="se-new">Nuovo vuoto</button><p class="msg" id="se-msg" role="status"></p></div>
+ </form>
+</section>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+.filters select{width:auto;min-width:160px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin-bottom:24px}
+.kpi{background:var(--bg);padding:14px 16px}
+.kpi b{display:block;font:700 clamp(30px,5vw,42px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--soft)}
+.duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start;margin-bottom:32px}
+@media(max-width:820px){.duo{grid-template-columns:minmax(0,1fr)}}
+.pitch svg{width:100%;height:auto;display:block}
+.meter{margin-bottom:16px}
+.meter .h{display:flex;justify-content:space-between;font-weight:600}
+.meter .h em{font-style:normal;font:700 22px "Barlow Condensed",sans-serif}
+.track{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:6px}
+.track>span{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--c)}
+.track .ok{position:absolute;top:-4px;bottom:-4px;left:37.5%;width:25%;border:2px dashed var(--green);border-radius:6px}
+.track .pin{position:absolute;top:-6px;width:6px;height:24px;margin-left:-3px;border-radius:3px;background:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--soft)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:6px}
+.prow{display:grid;grid-template-columns:150px minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:15px;padding:5px 0}
+.prow .track{margin:0}.prow b{text-align:right;white-space:nowrap}
+.cm{border-top:1px solid var(--line);padding:12px 0}
+.cm p{margin:4px 0 0}
+.cm .who{font-size:14px;color:var(--soft);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:700;background:var(--c);color:var(--fg,#fff)}
+.ai{background:var(--card);border-left:5px solid var(--yellow);border-radius:10px;padding:14px 18px;white-space:pre-line;margin-top:12px}
+.alert{border-left:5px solid var(--orange);background:var(--card);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+.empty{color:var(--soft);font-style:italic}
+</style>
+<section class="view band" id="v-dashboard" hidden>
+ <h1 id="d-head">Dashboard</h1>
+ <p class="lead" id="d-sub"></p>
+ <div class="filters">
+  <select id="d-range" aria-label="Periodo"><option value="30">Ultimi 30 giorni</option><option value="90">Ultimi 90 giorni</option><option value="0">Tutta la stagione</option></select>
+  <select id="d-player" aria-label="Giocatore"></select>
+  <select id="d-src" aria-label="Fonte delle valutazioni"><option value="player">Autovalutazioni giocatori</option><option value="coach">Valutazioni del coach</option></select>
+ </div>
+ <div class="kpis" id="d-kpis"></div>
+ <div class="duo">
+  <div><h2>Il campo, zona per zona</h2><div class="pitch" id="d-pitch"></div><p class="hint">Media dei voti 1–5 per zona. Rosso: da lavorare · giallo: nella media · verde: punto di forza.</p></div>
+  <div><h2>Corpo, stecca e testa</h2><div id="d-meters"></div></div>
+ </div>
+ <div class="duo">
+  <div><h2>Andamento per allenamento</h2>
+   <div class="legend"><span><i style="--c:var(--green)"></i>Comprensione</span><span><i style="--c:var(--red)"></i>Difficoltà</span><span><i style="--c:var(--ink)"></i>Voto generale</span></div>
+   <div class="fig" id="tr-fig"><svg id="tr-svg" role="img" aria-label="Andamento di comprensione, difficoltà e voto generale per allenamento"></svg></div>
+  </div>
+  <div><h2>Come usate il tempo</h2><div id="d-phases"></div></div>
+ </div>
+ <div class="duo">
+  <div><h2>Cosa dicono i commenti</h2><div class="chips" id="d-themes"></div>
+   <div class="actions" style="margin-top:16px"><button class="btn" type="button" id="d-ai">Genera sintesi per lo staff</button><p class="msg" id="d-aimsg" role="status"></p></div>
+   <div class="ai" id="d-aiout" hidden></div>
+   <h3 style="margin-top:24px">Ultimi commenti</h3><div id="d-comments"></div>
+  </div>
+  <div><h2>Segnalazioni fisiche</h2><p class="hint" style="margin-bottom:10px">Commenti che citano dolori, fastidi o infortuni.</p><div id="d-alerts"></div></div>
+ </div>
+</section>
+
+<style>
+.sess{border-top:1px solid var(--line)}
+.sh{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 4px;min-height:44px}
+.sh:focus-visible{outline:3px solid var(--yellow)}
+.sh .dt{font:700 22px/1 "Barlow Condensed",sans-serif}
+.sh .dt small{display:block;font:500 14px Barlow,sans-serif;color:var(--soft)}
+.sh .t{font-weight:700;font-size:18px}
+.sh .m{font-size:14px;color:var(--soft)}
+.sd{padding:0 4px 22px;display:grid;gap:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+@media(max-width:600px){.sh{grid-template-columns:70px minmax(0,1fr)}.sh .s{grid-column:2}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<section class="view band" id="v-storico" hidden>
+ <h1>Storico allenamenti</h1>
+ <p class="lead">Ogni sessione con i suoi esercizi, i voti medi e i commenti della squadra. Tocca per aprire.</p>
+ <div id="h-list"></div>
+</section>
+
+<section class="view band" id="v-squadra" hidden>
+ <h1>La squadra</h1>
+ <p class="lead">La rosa che compare nei menu. Ogni giocatore sceglie il proprio nome quando lascia il feedback.</p>
+ <form class="sheet" id="r-form" novalidate style="margin-bottom:26px">
+  <div class="row2">
+   <label>Nome<input id="r-name" autocomplete="off" placeholder="Nome e cognome"></label>
+   <label>Numero<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
+   <label>Ruolo<select id="r-role"><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Aggiungi alla rosa</button><p class="msg" id="r-msg" role="status"></p></div>
+ </form>
+ <div class="scroll"><table class="stack" id="r-table"></table></div>
+ <h2 style="margin-top:32px">Staff</h2>
+ <p class="hint" style="margin-bottom:10px">I nomi che compaiono in “Chi sei” all'accesso staff. Un nuovo coach si aggiunge da solo scegliendo “Altro” al primo accesso.</p>
+ <div class="chips" id="r-staff"></div>
+ <div class="actions" style="margin-top:20px"><button class="btn ghost" type="button" id="r-demo" hidden>Elimina i dati di esempio</button><p class="msg" id="r-dmsg" role="status"></p></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="backend.js"></script>
+<script>
+{
+const PH=[{k:'riscaldamento',l:'Riscaldamento fisico',c:'var(--yellow)'},{k:'atletica',l:'Parte atletica',c:'var(--orange)'},{k:'stecca',l:'Riscaldamento con stecca',c:'#8a8f98'},{k:'attacco',l:'Attacco',c:'var(--red)'},{k:'difesa',l:'Difesa',c:'var(--blue)'},{k:'centrocampo',l:'Centrocampo',c:'var(--green)'},{k:'partitella',l:'Partitella',c:'var(--ink)'}];
+const PHM=Object.fromEntries(PH.map(p=>[p.k,p]));
+const AR=[{k:'attacco',l:'Attacco'},{k:'difesa',l:'Difesa'},{k:'centrocampo',l:'Centrocampo'},{k:'atletica',l:'Condizione atletica'},{k:'skills',l:'Skills (stecca)'}];
+const RK=['generale','difficolta','comprensione',...AR.map(a=>a.k)];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return new Date(y||2000,(m||1)-1,d||1)};
+const dShort=s=>pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short'});
+const dDay=s=>pd(s).toLocaleDateString('it-IT',{weekday:'short'});
+const f1=v=>v==null?'—':v.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fs=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v*100));
+const avg=a=>{a=a.filter(v=>typeof v==='number'&&isFinite(v));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+const rc=v=>v==null?['var(--line)','var(--soft)']:v<2?['var(--red)','#fff']:v<2.75?['var(--orange)','#fff']:v<3.5?['var(--yellow)','#15171c']:v<4.25?['#7cb66a','#15171c']:['var(--green)','#fff'];
+const sc=v=>v==null?['var(--line)','var(--ink)']:v<=-.2?['var(--red)','#fff']:v<.2?['var(--yellow)','#15171c']:['var(--green)','#fff'];
+
+const st={players:[],sessions:[],feedback:[],raw:[]};
+let db=null,sample=null,dict=null,user=null,canWrite=true,imgOK=false;
+const wantCoach=ls.get('cb.role')==='coach';
+let role='player';
+const note=t=>{const n=$('#note');n.textContent=t||'';n.hidden=!t};
+ls.del=k=>{try{localStorage.removeItem(k)}catch(e){}};
+
+/* ---------- staff access: coach notes are AES-GCM encrypted with the staff password ---------- */
+let ckey=null,coachName=ls.get('cb.coach')||'',staff=null,staffLoaded=false;
+const TE=new TextEncoder(),TD=new TextDecoder();
+const b64=u=>{let s='';new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function deriveKey(pw,salt){const base=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(o,k){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,TE.encode(JSON.stringify(o)));return{iv:b64(iv),ct:b64(ct)}}
+async function unseal(e,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(e.iv)},k,ub64(e.ct));return JSON.parse(TD.decode(pt))}
+let spriv=null,uid=null;const mine=new Map();
+const EC={name:'ECDH',namedCurve:'P-256'};
+async function sealFor(o,pubB64){const pub=await crypto.subtle.importKey('raw',ub64(pubB64),EC,false,[]);const eph=await crypto.subtle.generateKey(EC,true,['deriveKey']);const k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']);const e=await seal(o,k);e.epk=b64(await crypto.subtle.exportKey('raw',eph.publicKey));return e}
+async function unsealStaff(e){const epk=await crypto.subtle.importKey('raw',ub64(e.epk),EC,false,[]);const k=await crypto.subtle.deriveKey({name:'ECDH',public:epk},spriv,{name:'AES-GCM',length:256},false,['decrypt']);return unseal(e,k)}
+async function loadStaffKeys(key){if(staff.pub&&staff.priv){const pk8=ub64(await unseal(staff.priv,key));spriv=await crypto.subtle.importKey('pkcs8',pk8,EC,false,['deriveKey']);return}
+ const kp=await crypto.subtle.generateKey(EC,true,['deriveKey']);const pub=b64(await crypto.subtle.exportKey('raw',kp.publicKey));const priv=await seal(b64(await crypto.subtle.exportKey('pkcs8',kp.privateKey)),key);
+ await write('config/staff',{pub,priv},'update');staff=Object.assign({},staff,{pub,priv});spriv=kp.privateKey}
+let fbGen=0;const decCache=new Map();
+async function refreshFB(){const my=++fbGen,out=[];
+ for(const d of st.raw){if(d.author!=='coach'){const own=mine.get(d.id);
+  if(d.sealed&&spriv){let c=decCache.get(d.id);if(!c||c.u!==d.updatedAt||c.k!=='s'||c.e!==d.sealed){let v=null;try{v=await unsealStaff(d.sealed)}catch(e){}c={u:d.updatedAt,k:'s',e:d.sealed,v};decCache.set(d.id,c)}out.push(Object.assign({},d,c.v?{comment:c.v.comment||'',ai:c.v.ai||null}:{}));continue}
+  if(own){out.push(Object.assign({},d,{comment:own.comment||'',ai:own.ai||d.ai||null}));continue}
+  if(spriv||!d.comment){out.push(d);continue}
+  const x=Object.assign({},d);delete x.comment;delete x.ai;out.push(x);continue}
+ if(!ckey)continue;if(!d.enc){out.push(d);continue}
+  let c=decCache.get(d.id);if(!c||c.u!==d.updatedAt||c.k!==ckey){let v=null;try{v=await unseal(d.enc,ckey)}catch(e){}c={u:d.updatedAt,k:ckey,v};decCache.set(d.id,c)}
+  if(c.v)out.push(Object.assign({},d,{r:c.v.r||{},comment:c.v.comment||'',ai:c.v.ai||null,coach:c.v.coach||''}))}
+ if(my!==fbGen)return;st.feedback=out;renderAll()}
+async function migrate(){if(!ckey)return;
+ if(staff&&staff.pub)for(const d of st.raw.filter(x=>x.author!=='coach'&&!x.sealed&&(x.comment||x.ai))){const doc=Object.assign({},d);delete doc.id;delete doc.comment;delete doc.ai;doc.hasComment=!!d.comment;doc.sealed=await sealFor({comment:d.comment||'',ai:d.ai||null},staff.pub);try{await write('feedback/'+d.id,doc)}catch(e){}}for(const d of st.raw.filter(x=>x.author==='coach'&&!x.enc)){const doc={sessionId:d.sessionId,playerId:d.playerId,author:'coach',enc:await seal({r:d.r||{},comment:d.comment||'',ai:d.ai||null,coach:d.coach||''},ckey),createdAt:d.createdAt||Date.now(),updatedAt:Date.now()};if(d.demo)doc.demo=true;try{await write('feedback/'+d.id,doc)}catch(e){}}}
+let setup=false;
+function openGate(){const g=$('#gate'),m=$('#g-msg');setMsg(m,'');$('#g-pw').value='';$('#g-pw2').value='';
+ if(!db){note('I dati non sono raggiungibili: controlla la connessione e ricarica la pagina.');return}
+ if(!staffLoaded){note('Sto ancora caricando i dati, riprova tra un attimo.');return}
+ setup=!staff;const names=staff&&Array.isArray(staff.coaches)?staff.coaches:[];
+ $('#g-title').textContent=setup?'Attiva l\'area staff':'Accesso staff';
+ $('#g-lead').textContent=setup?'Scegli la password che condividerai con gli altri coach. Cifra le valutazioni dei coach: se la perdi, quelle note non si recuperano.':'Solo per i coach. Le valutazioni dei coach sono cifrate con questa password: i giocatori non possono leggerle.';
+ $('#g-pw2l').hidden=!setup;$('#g-go').textContent=setup?'Attiva e entra':'Entra';
+ $('#g-who').innerHTML=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__other">Altro (scrivi il nome)</option>';
+ if(names.includes(coachName))$('#g-who').value=coachName;else if(!names.length)$('#g-who').value='__other';
+ $('#g-otherl').hidden=$('#g-who').value!=='__other';$('#g-rem').checked=!!ls.get('cb.pw');
+ g.hidden=false;(setup||$('#g-who').value==='__other'?$('#g-other'):$('#g-pw')).focus()}
+$('#g-who').addEventListener('change',()=>{$('#g-otherl').hidden=$('#g-who').value!=='__other'});
+$('#g-x').addEventListener('click',()=>{$('#gate').hidden=true});
+$('#gate').addEventListener('keydown',e=>{if(e.key==='Escape')$('#gate').hidden=true});
+async function login(name,pw,remember,silent){
+ if(!staff)throw'nostaff';const key=await deriveKey(pw,ub64(staff.salt));
+ let ok=false;try{ok=(await unseal(staff.check,key))==='coach-buddy-ok'}catch(e){}if(!ok)throw'badpw';
+ await loadStaffKeys(key);decCache.clear();
+ ckey=key;coachName=name;ls.set('cb.coach',name);if(remember)ls.set('cb.pw',pw);else if(!silent)ls.del('cb.pw');
+ const names=Array.isArray(staff.coaches)?staff.coaches:[];if(name&&!names.includes(name))write('config/staff',{coaches:[...names,name].slice(0,40)},'update').catch(()=>{});
+ setRole('coach');await refreshFB();migrate()}
+$('#g-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#g-msg');const who=$('#g-who').value;const name=(who==='__other'?$('#g-other').value:who).trim().slice(0,40);const pw=$('#g-pw').value;
+ if(!name)return setMsg(m,'Scrivi il tuo nome.','err');if(!pw)return setMsg(m,'Inserisci la password.','err');
+ const b=$('#g-go');b.disabled=true;
+ try{if(setup){if(!(user&&await user.isOwner().catch(()=>false)))throw'notowner';if(pw.length<6)throw'short';if(pw!==$('#g-pw2').value)throw'mismatch';
+   const salt=crypto.getRandomValues(new Uint8Array(16));const key=await deriveKey(pw,salt);
+   staff={salt:b64(salt),check:await seal('coach-buddy-ok',key),coaches:[name],createdAt:Date.now()};await write('config/staff',staff)}
+  await login(name,pw,$('#g-rem').checked);$('#gate').hidden=true}
+ catch(er){setMsg(m,er==='badpw'?'Password errata.':er==='short'?'Usa almeno 6 caratteri.':er==='mismatch'?'Le due password non coincidono.':er==='notowner'?'Solo chi ha creato l\'app può attivare l\'area staff.':errMsg(er),'err')}finally{b.disabled=false}});
+$('#logout').addEventListener('click',()=>{ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();setRole('player');refreshFB()});
+function tryAuto(){const pw=ls.get('cb.pw');if(!ckey&&staff&&pw&&wantCoach&&!tryAuto.done){tryAuto.done=1;login(coachName,pw,true,true).catch(()=>{ls.del('cb.pw')})}}
+
+/* ---------- helpers on data ---------- */
+const pName=id=>{const p=st.players.find(x=>x.id===id);return p?(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name:'Giocatore rimosso'};
+const sById=id=>st.sessions.find(s=>s.id===id);
+const sessSorted=()=>[...st.sessions].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+const playersSorted=()=>[...st.players].sort((a,b)=>String(a.name).localeCompare(String(b.name),'it'));
+const sentOf=f=>f.ai&&typeof f.ai.sentiment==='number'?f.ai.sentiment:(f.r&&f.r.generale?(f.r.generale-3)/2:null);
+const LEX={pos:['bene','ottim','divert','chiar','capit','miglior','soddisf','forte','bell','fiducia','energia','carica','contenta','contento','top','grande','utile','facile'],neg:['stanc','difficil','confus','non ho capito','male','dolor','fastidi','frustr','lent','pers','sbagli','fatica','noios','pesant','caos','non riesco','troppo']};
+const ALW=['dolor','male al','male alla','fastidi','infortun','caviglia','ginocchio','schiena','crampi','botta','stiramento','spalla','polso','tendine'];
+function lexAI(t){t=(t||'').toLowerCase();let p=0,n=0;LEX.pos.forEach(w=>{if(t.includes(w))p++});LEX.neg.forEach(w=>{if(t.includes(w))n++});const s=p+n?(p-n)/(p+n):0;return{sentiment:Math.max(-1,Math.min(1,s*.8)),themes:[],areas:{},alert:ALW.some(w=>t.includes(w)),summary:'',src:'base'}}
+function cleanAI(v){v=v&&typeof v==='object'?v:{};const cl=x=>typeof x==='number'&&isFinite(x)?Math.max(-1,Math.min(1,x)):null;const areas={};AR.forEach(a=>{const x=cl(v.areas&&v.areas[a.k]);if(x!=null)areas[a.k]=x});return{sentiment:cl(v.sentiment)??0,themes:(Array.isArray(v.themes)?v.themes:[]).filter(x=>typeof x==='string').map(x=>x.trim().toLowerCase().slice(0,30)).filter(Boolean).slice(0,3),areas,alert:!!v.alert,summary:typeof v.summary==='string'?v.summary.slice(0,120):'',src:'ai'}}
+async function write(path,data,mode){if(!db)throw{code:'nodb'};try{return mode==='update'?await db.doc(path).update(data):mode==='delete'?await db.doc(path).delete():await db.doc(path).set(data)}catch(e){if(e&&e.code==='invalid_argument'&&mode!=='update'){canWrite=false;note('Il server ha rifiutato il salvataggio: ricarica la pagina e riprova.')}throw e}}
+const errMsg=e=>e&&e.code==='nodb'?'Dati non raggiungibili: controlla la connessione.':e&&e.code==='quota_exceeded'?'Dati troppo grandi: accorcia il testo o togli qualche esercizio.':'Salvataggio non riuscito, riprova.';
+const setMsg=(el,t,k)=>{el.textContent=t;el.className='msg'+(k?' '+k:'')};
+
+/* ---------- role + routing ---------- */
+const VIEWS=['dashboard','allenamento','feedback','storico','squadra'],CO=['allenamento','squadra'];
+function setRole(r){if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();route()}
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v)))v=role==='coach'?'dashboard':'feedback';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend()}
+$$('.role button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.role==='player'&&ckey){ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();refreshFB()}setRole(b.dataset.role)}));
+addEventListener('hashchange',route);
+
+/* ---------- dictation ---------- */
+let micBtn=null,micT=null,micBase='';
+function micClick(btn){if(!dict)return;const t=document.getElementById(btn.dataset.mic);if(micBtn===btn){dict.stop().catch(()=>{});return}
+ if(micBtn){micBtn.classList.remove('on');micT=t;micBase=t.value;micBtn=btn;btn.classList.add('on');return}
+ micBtn=btn;micT=t;micBase=t.value;btn.classList.add('on');
+ dict.start().catch(e=>{btn.classList.remove('on');micBtn=null;if(e&&e.code==='not_granted'){$$('.mic').forEach(m=>m.hidden=true)}})}
+$$('.mic').forEach(b=>b.addEventListener('click',()=>micClick(b)));
+function setupDict(){if(!dict){return}$$('.mic').forEach(m=>m.hidden=false);
+ dict.onPartial(({text})=>{if(micT)micT.value=(micBase?micBase+' ':'')+text});
+ dict.onFinal(({text})=>{if(micT){micBase=(micBase?micBase+' ':'')+text;micT.value=micBase}});
+ dict.onState(({state})=>{if(state!=='listening'&&micBtn){micBtn.classList.remove('on');micBtn=null}})}
+
+/* ---------- feedback form ---------- */
+const fsx={r:{},touched:{}};
+function scale(k,label,lo,hi,skip){return `<div class="q" data-k="${k}"><div class="ql">${esc(label)}</div><div class="seg">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="false" aria-label="${esc(label)}: ${v}">${v}</button>`).join('')}${skip?'<button type="button" class="skip" data-v="0" aria-pressed="false">Non fatto</button>':''}</div><div class="ends"><span>${esc(lo)}</span><span>${esc(hi)}</span></div></div>`}
+function buildForm(){const co=role==='coach';
+ $('#fb-title').textContent=co?'Valuta la prestazione di un giocatore':"Com'è andato l'allenamento?";
+ $('#fb-lead').textContent=co?'Una valutazione rapida su un singolo giocatore in una sessione, con nota vocale facoltativa.':'Trenta secondi: tocca i numeri e, se vuoi, lascia un commento a voce o scritto.';
+ $('#fb-plabel').textContent=co?'Giocatore':'Chi sei';
+ $('#fb-ah').textContent=co?'Prestazione per area':'La tua prestazione per area';
+ $('#fb-clabel').textContent=co?'Nota del coach':'Il tuo commento';
+ $('#fb-q').innerHTML=co?scale('generale','Prestazione complessiva','Scarsa','Eccellente')+scale('comprensione','Ha applicato i concetti spiegati','Per niente','Sempre'):scale('generale',"Com'è andata per te",'Male','Benissimo')+scale('difficolta','Difficoltà degli esercizi','Troppo facili','Troppo difficili')+scale('comprensione','Hai capito i concetti spiegati?','Per niente','Tutto chiaro');
+ $('#fb-areas').innerHTML=AR.map(a=>scale(a.k,a.l,'Da migliorare','Ottima',true)).join('');
+ loadExisting()}
+function paintForm(){$$('#fb-form .q[data-k]').forEach(q=>{const k=q.dataset.k,v=fsx.r[k];q.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(v===undefined?false:(v===null?b.dataset.v==='0':+b.dataset.v===v))))})}
+$('#fb-form').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const k=b.closest('.q').dataset.k;const v=+b.dataset.v;fsx.r[k]=v?v:null;fsx.touched[k]=1;paintForm()});
+const author=()=>role==='coach'?'coach':'player';
+const fbId=(s,p)=>s+'_'+p+(author()==='coach'?'_coach':'');
+function loadExisting(){const s=$('#fb-session').value,p=$('#fb-player').value;fsx.r={};fsx.touched={};
+ const ex=s&&p?st.feedback.find(f=>f.id===fbId(s,p)):null;
+ if(ex){RK.forEach(k=>{if(ex.r&&k in ex.r)fsx.r[k]=ex.r[k]});$('#fb-comment').value=ex.comment||'';setMsg($('#fb-msg'),'Hai già inviato questo feedback: puoi modificarlo.','')}
+ else{$('#fb-comment').value='';setMsg($('#fb-msg'),'','');const ss=sById(s);if(ss){const ph=new Set((ss.drills||[]).map(d=>d.phase));['attacco','difesa','centrocampo'].forEach(k=>{if(!ph.has(k))fsx.r[k]=null});if(!ph.has('atletica'))fsx.r.atletica=null;if(!ph.has('stecca')&&!ph.has('partitella'))fsx.r.skills=null}}
+ paintForm()}
+function syncSelects(){
+ const fill=(sel,opts,keep,empty)=>{if(document.activeElement===sel)return;const v=keep??sel.value;sel.innerHTML=(empty?`<option value="">${esc(empty)}</option>`:'')+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');if([...sel.options].some(o=>o.value===v))sel.value=v};
+ const ss=sessSorted(),pp=playersSorted();
+ const fsS=$('#fb-session'),fsP=$('#fb-player');const os=fsS.value,op=fsP.value;
+ fill(fsS,ss.map(s=>[s.id,dShort(s.date)+' · '+(s.title||'Allenamento')]),fsS.value||(ss[0]&&ss[0].id)||'',ss.length?'':'Nessun allenamento ancora');
+ fill(fsP,pp.map(p=>[p.id,(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name]),fsP.value||(role!=='coach'?ls.get('cb.me'):'')||'','Scegli il nome…');
+ if(fsS.value!==os||fsP.value!==op)loadExisting();
+ const dp=$('#d-player');fill(dp,pp.map(p=>[p.id,p.name]),role==='coach'?dp.value:(ls.get('cb.me')||''),role==='coach'?'Tutta la squadra':'Scegli il tuo nome…')}
+$('#fb-session').addEventListener('change',loadExisting);
+$('#fb-player').addEventListener('change',()=>{if(role!=='coach')ls.set('cb.me',$('#fb-player').value);loadExisting()});
+$('#fb-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#fb-msg');const s=$('#fb-session').value,p=$('#fb-player').value,c=$('#fb-comment').value.trim();
+ if(!s)return setMsg(m,'Scegli un allenamento.','err');if(!p)return setMsg(m,role==='coach'?'Scegli il giocatore.':'Scegli il tuo nome.','err');
+ const r={};RK.forEach(k=>{if(fsx.r[k]!==undefined)r[k]=fsx.r[k]});if(!Object.values(r).some(v=>v)&&!c)return setMsg(m,'Rispondi ad almeno una domanda o lascia un commento.','err');
+ if(micBtn)await dict.stop().catch(()=>{});
+ const id=fbId(s,p),ex=st.feedback.find(f=>f.id===id);
+ const ai0=ex&&ex.comment===c?ex.ai||null:null;let doc,pay=null;
+ const btn=$('#fb-send');btn.disabled=true;
+ try{if(author()==='coach'){if(!ckey)throw{code:'nokey'};pay={r,comment:c,ai:ai0,coach:coachName};doc={sessionId:s,playerId:p,author:'coach',enc:await seal(pay,ckey),createdAt:ex&&ex.createdAt||Date.now(),updatedAt:Date.now()}}
+  else{doc={sessionId:s,playerId:p,author:'player',r,hasComment:!!c,createdAt:ex&&ex.createdAt||Date.now(),updatedAt:Date.now()};
+   if(staff&&staff.pub)doc.sealed=await sealFor({comment:c,ai:ai0},staff.pub);else{doc.comment=c;doc.ai=ai0}}
+  if(ex&&ex.demo)doc.demo=true;
+  await write('feedback/'+id,doc);
+  if(doc.author==='player'&&uid){const own={sessionId:s,playerId:p,comment:c,ai:ai0,updatedAt:Date.now()};mine.set(id,own);write('data/users/'+uid+'/'+id,own).catch(()=>{})}
+  setMsg(m,role==='coach'?'Valutazione salvata (cifrata, visibile solo allo staff).':'Grazie! Feedback salvato.','ok');if(c&&!ai0)analyze(id,Object.assign({},doc,{comment:c}),pay)}catch(er){setMsg(m,er&&er.code==='nokey'?'Rientra nell\'area staff.':errMsg(er),'err')}finally{btn.disabled=false}});
+async function analyze(id,doc,pay){let ai=null;const s=sById(doc.sessionId);if(pay)doc=Object.assign({},doc,{comment:pay.comment});
+ if(sample){try{const v=await sample.json(`Analizza ${doc.author==='coach'?'la nota di un coach di lacrosse su un giocatore':'il commento di un giocatore o una giocatrice di lacrosse'} dopo un allenamento. Esercizi della sessione: ${(s&&s.drills||[]).map(d=>(PHM[d.phase]?PHM[d.phase].l:d.phase)+': '+d.name).join('; ')||'non indicati'}.
+Rispondi SOLO con un oggetto JSON con questi campi:
+{"sentiment": numero da -1 (molto negativo) a 1 (molto positivo), "themes": [massimo 3 temi brevi in italiano minuscolo, 1-3 parole, es. "passaggi", "fiato", "uscite difensive", "spiegazioni chiare"], "areas": {"attacco": n o null, "difesa": n o null, "centrocampo": n o null, "atletica": n o null, "skills": n o null} (sentiment da -1 a 1 solo per le aree citate), "alert": true se cita dolore, fastidio fisico o infortunio altrimenti false, "summary": "sintesi in massimo 12 parole"}
+Commento: """${doc.comment.slice(0,1500)}"""`,{modelTier:'quick'});ai=cleanAI(v)}catch(e){if(e&&e.code==='not_granted')sample=null}}
+ if(!ai)ai=lexAI(doc.comment);
+ try{if(pay){if(!ckey)return;pay.ai=ai;await write('feedback/'+id,{enc:await seal(pay,ckey),updatedAt:Date.now()},'update')}else{if(doc.sealed&&staff&&staff.pub)await write('feedback/'+id,{sealed:await sealFor({comment:doc.comment,ai},staff.pub)},'update');else await write('feedback/'+id,{ai},'update');
+  if(uid&&mine.has(id)){const own=Object.assign({},mine.get(id),{ai});mine.set(id,own);await write('data/users/'+uid+'/'+id,own);refreshFB()}}}catch(e){}}
+
+/* ---------- session editor ---------- */
+let dr=[],editId=null;
+function renderDrills(){$('#se-drills').innerHTML=dr.map((d,i)=>`<div class="drill" data-i="${i}" style="--c:${(PHM[d.phase]||PH[0]).c}"><span class="dot"></span><select data-f="phase" aria-label="Fase">${PH.map(p=>`<option value="${p.k}"${p.k===d.phase?' selected':''}>${p.l}</option>`).join('')}</select><input data-f="name" value="${esc(d.name)}" placeholder="Esercizio" aria-label="Esercizio"><input data-f="minutes" type="number" inputmode="numeric" min="0" max="240" value="${d.minutes??''}" placeholder="min" aria-label="Minuti"><button type="button" data-del aria-label="Rimuovi esercizio">×</button><input class="notes" data-f="notes" value="${esc(d.notes)}" placeholder="Note (facoltative)" aria-label="Note"></div>`).join('')||'<p class="empty">Nessun esercizio: dettalo sopra o aggiungilo con i bottoni qui sotto.</p>';renderBar()}
+function renderBar(){const dur=+$('#se-dur').value||90,tot=dr.reduce((a,d)=>a+(+d.minutes||0),0);$('#se-bar').innerHTML=dr.filter(d=>+d.minutes>0).map(d=>`<span style="--c:${(PHM[d.phase]||PH[0]).c};width:${Math.min(100,(+d.minutes)/Math.max(dur,tot)*100)}%" title="${esc(d.name)}"></span>`).join('');$('#se-sum').textContent=tot+' min pianificati';$('#se-left').textContent=tot>dur?(tot-dur)+' min oltre la durata':(dur-tot)+' min liberi su '+dur}
+$('#se-add').innerHTML=PH.map(p=>`<button type="button" class="chip" data-ph="${p.k}" style="--c:${p.c}"><i></i>${p.l}</button>`).join('');
+$('#se-add').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;dr.push({phase:b.dataset.ph,name:'',minutes:null,notes:''});renderDrills();$$('#se-drills [data-f=name]').pop().focus()});
+$('#se-drills').addEventListener('input',e=>{const row=e.target.closest('.drill');if(!row)return;const d=dr[+row.dataset.i],f=e.target.dataset.f;d[f]=f==='minutes'?(e.target.value===''?null:+e.target.value):e.target.value;if(f==='phase')row.style.setProperty('--c',PHM[d.phase].c);renderBar()});
+$('#se-drills').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;dr.splice(+b.closest('.drill').dataset.i,1);renderDrills()});
+$('#se-dur').addEventListener('input',renderBar);
+function newSession(){editId=null;dr=[];pics.forEach(p=>URL.revokeObjectURL(p.url));pics=[];renderPics();$('#se-date').value=today();$('#se-dur').value=90;$('#se-name').value='';$('#se-talk').value='';$('#se-title').textContent='Nuovo allenamento';setMsg($('#se-msg'),'');setMsg($('#se-aimsg'),'');renderDrills()}
+function editSession(id){const s=sById(id);if(!s)return;editId=id;dr=(s.drills||[]).map(d=>({...d}));$('#se-date').value=s.date||today();$('#se-dur').value=s.duration||90;$('#se-name').value=s.title||'';$('#se-talk').value=s.transcript||'';$('#se-title').textContent='Modifica allenamento del '+dShort(s.date);setMsg($('#se-msg'),'');renderDrills();location.hash='allenamento'}
+$('#se-new').addEventListener('click',newSession);
+let pics=[];
+async function shrink(f){try{const bmp=await createImageBitmap(f);const s=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}}
+function renderPics(){$('#se-thumbs').innerHTML=pics.map((p,i)=>`<figure><img src="${p.url}" alt="Foto esercizi ${i+1}"><button type="button" data-rp="${i}" aria-label="Togli foto ${i+1}">×</button></figure>`).join('')}
+$('#se-pick').addEventListener('click',()=>$('#se-file').click());
+$('#se-file').addEventListener('change',async e=>{const m=$('#se-aimsg');for(const f of [...e.target.files]){if(f.type.startsWith('image/')){if(pics.length>=4){setMsg(m,'Massimo 4 immagini per allenamento.','err');break}const b=await shrink(f);pics.push({blob:b,url:URL.createObjectURL(b)})}else if(/^text\//.test(f.type)||/\.txt$/i.test(f.name)){const t=(await f.text()).slice(0,6000);$('#se-talk').value=($('#se-talk').value+'\n'+t).trim()}}e.target.value='';renderPics();if(pics.length)setMsg(m,'Pronto: premi “Trasforma in esercizi”.')});
+$('#se-thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;const p=pics.splice(+b.dataset.rp,1)[0];if(p)URL.revokeObjectURL(p.url);renderPics()});
+$('#se-ai').addEventListener('click',async()=>{const m=$('#se-aimsg'),t=$('#se-talk').value.trim();if(!t&&!pics.length)return setMsg(m,'Racconta l\'allenamento oppure aggiungi una foto degli esercizi.','err');
+ if(micBtn)await dict.stop().catch(()=>{});
+ if(!sample)return setMsg(m,'L\'AI non è disponibile qui: aggiungi gli esercizi a mano.','err');
+ const usePics=pics.length&&imgOK;if(pics.length&&!imgOK&&!t)return setMsg(m,'Qui l\'AI non può leggere le immagini: racconta l\'allenamento a voce o scritto.','err');
+ const b=$('#se-ai');b.disabled=true;setMsg(m,usePics?'Sto leggendo gli appunti…':'Sto leggendo il racconto…');
+ try{const v=await sample.json(`Sei l'assistente di un coach di lacrosse (squadra Lacrosse Milano Baggataway). Ti do ${usePics?(t?'le foto degli appunti del coach (fogli scritti a mano, lavagnette o screenshot del telefono) e il suo racconto':'le foto degli appunti del coach (fogli scritti a mano, lavagnette o screenshot del telefono)'):'la trascrizione vocale del coach'} che descrivono un allenamento (di solito 90 minuti). Estrai gli esercizi in ordine, leggendo con attenzione anche la scrittura a mano, le abbreviazioni e gli schemi.
+Fasi ammesse nel campo "phase": riscaldamento (riscaldamento fisico, corsa, mobilità), atletica (parte atletica, condizionamento, scatti, forza), stecca (riscaldamento con la stecca: passaggi, ricezioni, cradle, tiri base), attacco, difesa, centrocampo (ingaggi, transizioni, ground ball, clear e ride), partitella (partita finale, scrimmage).
+Rispondi SOLO con JSON: {"title":"focus breve dell'allenamento, max 6 parole","duration":minuti totali o null,"drills":[{"phase":"...","name":"nome breve dell'esercizio","minutes":numero o null,"notes":"dettagli utili, max 140 caratteri"}]}
+Non inventare esercizi non citati. Se i minuti non sono detti metti null.
+${t?`Racconto del coach: """${t.slice(0,6000)}"""`:''}`,usePics?{images:pics.map(p=>p.blob)}:undefined);
+  const list=(v&&Array.isArray(v.drills)?v.drills:[]).filter(d=>d&&PHM[d.phase]).map(d=>({phase:d.phase,name:String(d.name||'').slice(0,80),minutes:typeof d.minutes==='number'?Math.round(d.minutes):null,notes:String(d.notes||'').slice(0,160)}));
+  if(!list.length)throw 0;dr=dr.filter(d=>d.name).concat(list);if(!$('#se-name').value&&v.title)$('#se-name').value=String(v.title).slice(0,60);if(typeof v.duration==='number'&&v.duration>=15)$('#se-dur').value=Math.round(v.duration);renderDrills();setMsg(m,list.length+' esercizi riconosciuti: controllali e salva.','ok')}
+ catch(e){setMsg(m,e&&e.code==='rate_limited'?'Troppe richieste, riprova tra poco.':'Non sono riuscito a strutturarlo: riprova o aggiungi a mano.','err')}finally{b.disabled=false}});
+$('#se-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#se-msg');const drills=dr.filter(d=>d.name.trim()||d.minutes).map(d=>({phase:d.phase,name:d.name.trim()||PHM[d.phase].l,minutes:d.minutes,notes:(d.notes||'').trim()}));
+ if(!$('#se-date').value)return setMsg(m,'Indica la data.','err');if(!drills.length)return setMsg(m,'Aggiungi almeno un esercizio.','err');
+ if(micBtn)await dict.stop().catch(()=>{});
+ const id=editId||db&&db.collection('sessions').doc().id;const ex=editId&&sById(editId);
+ const doc={date:$('#se-date').value,title:$('#se-name').value.trim()||'Allenamento',duration:+$('#se-dur').value||90,drills,transcript:$('#se-talk').value.trim(),coach:ex&&ex.coach||coachName,createdAt:ex&&ex.createdAt||Date.now(),updatedAt:Date.now()};if(ex&&ex.demo)doc.demo=true;
+ try{await write('sessions/'+id,doc);editId=id;$('#se-title').textContent='Modifica allenamento del '+dShort(doc.date);setMsg(m,'Salvato. Ora i giocatori possono lasciare il feedback.','ok')}catch(er){setMsg(m,errMsg(er),'err')}});
+
+/* ---------- dashboard ---------- */
+let trend=[];
+const inRange=s=>{const r=+$('#d-range').value;if(!r)return true;const c=new Date();c.setDate(c.getDate()-r);return pd(s.date)>=new Date(c.getFullYear(),c.getMonth(),c.getDate())};
+function renderDash(){
+ const pid=$('#d-player').value,src=$('#d-src').value;$('#d-src').hidden=role!=='coach';
+ const S=st.sessions.filter(inRange).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const sid=new Set(S.map(s=>s.id));
+ const F=st.feedback.filter(f=>sid.has(f.sessionId)&&f.author===src&&(!pid||f.playerId===pid));
+ const FP=st.feedback.filter(f=>sid.has(f.sessionId)&&f.author==='player');
+ const A={};RK.forEach(k=>A[k]={v:avg(F.map(f=>f.r&&f.r[k])),n:F.filter(f=>f.r&&typeof f.r[k]==='number').length});
+ const sent=avg(F.map(sentOf));
+ const who=pid?pName(pid):'la squadra';
+ if(role!=='coach'&&!pid){$('#d-head').textContent='Il mio andamento';$('#d-sub').textContent='Scegli il tuo nome per vedere i tuoi numeri.'}
+ else{const ar=AR.filter(a=>A[a.k].n).sort((a,b)=>A[b.k].v-A[a.k].v);
+  $('#d-head').textContent=!F.length?'Ancora nessun feedback in questo periodo':ar.length>1?`${ar[0].l}: punto di forza (${f1(A[ar[0].k].v)}). ${ar[ar.length-1].l}: da lavorare (${f1(A[ar[ar.length-1].k].v)})`:'Il quadro di '+who;
+  $('#d-sub').textContent=`${pid?pName(pid):'Tutta la squadra'} · ${S.length} allenamenti · ${src==='coach'?'valutazioni del coach':'autovalutazioni dei giocatori'}`}
+ const rate=S.length&&st.players.length?FP.length/(S.length*st.players.length):null;
+ const k=[[S.length,'allenamenti'],[F.length,src==='coach'?'valutazioni':'feedback ricevuti'],[pid?null:rate==null?'—':Math.round(rate*100)+'%','tasso di risposta'],[fs(sent),'sentiment medio (−100/+100)'],[f1(A.difficolta.v),'difficoltà media (3 = giusta)'],[f1(A.comprensione.v),'comprensione media /5']].filter(x=>x[0]!==null&&!(src==='coach'&&x[1].startsWith('difficoltà')));
+ $('#d-kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+ $('#d-pitch').innerHTML=pitch(A);
+ const meter=(l,v,n,c)=>`<div class="meter"><div class="h"><span>${l}</span><em>${f1(v)}<small style="font:500 14px Barlow;color:var(--soft)"> /5 · ${n} voti</small></em></div><div class="track"><span style="--c:${c};width:${v==null?0:(v-1)/4*100}%"></span></div></div>`;
+ $('#d-meters').innerHTML=meter('Condizione atletica',A.atletica.v,A.atletica.n,rc(A.atletica.v)[0])+meter('Skills con la stecca',A.skills.v,A.skills.n,rc(A.skills.v)[0])+meter('Comprensione dei concetti',A.comprensione.v,A.comprensione.n,rc(A.comprensione.v)[0])+(src==='player'?`<div class="meter"><div class="h"><span>Difficoltà degli esercizi</span><em>${f1(A.difficolta.v)}</em></div><div class="track"><span class="ok" title="zona giusta"></span>${A.difficolta.v!=null?`<span class="pin" style="left:${(A.difficolta.v-1)/4*100}%"></span>`:''}</div><div class="ends" style="margin-top:6px"><span>Troppo facili</span><span>giusta</span><span>Troppo difficili</span></div></div>`:'');
+ trend=S.map(s=>{const g=F.filter(f=>f.sessionId===s.id);return{d:s.date,c:avg(g.map(f=>f.r&&f.r.comprensione)),x:avg(g.map(f=>f.r&&f.r.difficolta)),g:avg(g.map(f=>f.r&&f.r.generale))}});drawTrend();
+ const pm={};let pt=0;S.forEach(s=>(s.drills||[]).forEach(d=>{const m=+d.minutes||0;pm[d.phase]=(pm[d.phase]||0)+m;pt+=m}));
+ $('#d-phases').innerHTML=pt?PH.filter(p=>pm[p.k]).map(p=>`<div class="prow"><span>${p.l}</span><div class="track"><span style="--c:${p.c};width:${pm[p.k]/pt*100}%"></span></div><b>${Math.round(pm[p.k]/pt*100)}% · ${pm[p.k]}′</b></div>`).join(''):'<p class="empty">Nessun esercizio con minuti in questo periodo.</p>';
+ const th={};F.forEach(f=>(f.ai&&f.ai.themes||[]).forEach(t=>{(th[t]=th[t]||[]).push(sentOf(f))}));
+ const tl=Object.entries(th).sort((a,b)=>b[1].length-a[1].length).slice(0,14);
+ $('#d-themes').innerHTML=tl.length?tl.map(([t,v])=>{const c=sc(avg(v));return`<span class="chip" style="--c:${c[0]}"><i></i>${esc(t)} <b>${v.length}</b></span>`}).join(''):'<p class="empty">I temi compaiono quando arrivano i primi commenti.</p>';
+ const cm=F.filter(f=>f.comment).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,8);
+ $('#d-comments').innerHTML=cm.length?cm.map(cmt).join(''):'<p class="empty">Nessun commento in questo periodo.</p>';
+ const al=F.filter(f=>f.ai&&f.ai.alert).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6);
+ $('#d-alerts').innerHTML=al.length?al.map(f=>`<div class="alert"><b>${esc(pName(f.playerId))}</b> · ${esc(dShort((sById(f.sessionId)||{}).date))}<p style="margin:4px 0 0">${esc(f.comment)}</p></div>`).join(''):'<p class="empty">Nessuna segnalazione. Ottimo.</p>'}
+function cmt(f){const c=sc(sentOf(f));const s=sById(f.sessionId)||{};return`<div class="cm"><div class="who"><b style="color:var(--ink)">${esc(pName(f.playerId))}</b><span>${esc(dShort(s.date))}</span><span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(sentOf(f))}</span>${f.author==='coach'?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">coach</span>':''}</div><p>${esc(f.comment)}</p></div>`}
+function pitch(A){const z=[['difesa','Difesa',20],['centrocampo','Centrocampo',220],['attacco','Attacco',420]];
+ return `<svg viewBox="0 0 640 330" role="img" aria-label="Campo da lacrosse con voto medio per zona: ${z.map(q=>q[1]+' '+f1(A[q[0]].v)).join(', ')}"><defs><pattern id="mow" width="40" height="330" patternUnits="userSpaceOnUse"><rect width="20" height="330" fill="var(--ink)" opacity=".035"/></pattern></defs>
+ <rect x="8" y="14" width="624" height="304" rx="14" fill="var(--field)"/><rect x="8" y="14" width="624" height="304" rx="14" fill="url(#mow)"/>
+ ${z.map(([k,l,x])=>{const c=rc(A[k].v);return`<rect x="${x+6}" y="30" width="188" height="270" rx="8" fill="${c[0]}" opacity="${A[k].n?.92:.5}"/><text x="${x+100}" y="66" text-anchor="middle" fill="${c[1]}" font-family="Barlow Condensed" font-weight="700" font-size="26">${l}</text><text x="${x+100}" y="188" text-anchor="middle" fill="${c[1]}" font-family="Barlow Condensed" font-weight="700" font-size="76">${f1(A[k].v)}</text><text x="${x+100}" y="222" text-anchor="middle" fill="${c[1]}" font-family="Barlow" font-size="20">${A[k].n} voti</text>`}).join('')}
+ <g fill="none" stroke="var(--ink)" stroke-width="3" opacity=".75"><rect x="20" y="24" width="600" height="282" rx="6"/><line x1="320" y1="24" x2="320" y2="306"/><line x1="220" y1="24" x2="220" y2="306" stroke-dasharray="10 8"/><line x1="420" y1="24" x2="420" y2="306" stroke-dasharray="10 8"/><circle cx="82" cy="262" r="24"/><circle cx="558" cy="262" r="24"/><line x1="312" y1="165" x2="328" y2="165"/></g>
+ <g fill="var(--ink)"><path d="M76 262h12l-6 8z"/><path d="M552 262h12l-6 8z"/></g>
+ <text x="320" y="326" text-anchor="middle" fill="var(--soft)" font-family="Barlow" font-size="16">nostra porta ← → porta avversaria</text></svg>`}
+function drawTrend(){const s=$('#tr-svg');if(!s||$('#v-dashboard').hidden)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ if(!trend.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--soft)" font-style="italic">Nessun allenamento in questo periodo</text>`;return}
+ const L=30,R=14,T=12,B=30,n=trend.length,xs=i=>n===1?(L+W-R)/2:L+i*(W-L-R)/(n-1),ys=v=>T+(5-v)*(H-T-B)/4;
+ let o='';for(let v=1;v<=5;v++)o+=`<line x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${L-8}" y="${ys(v)+5}" text-anchor="end" font-size="13" fill="var(--soft)">${v}</text>`;
+ const every=Math.max(1,Math.ceil(n/Math.max(2,Math.floor((W-L-R)/70))));trend.forEach((p,i)=>{if(i%every===0||i===n-1&&n<4)o+=`<text x="${xs(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="var(--soft)">${esc(dShort(p.d))}</text>`});
+ [['c','var(--green)'],['x','var(--red)'],['g','var(--ink)']].forEach(([k,c])=>{let d='',pen=false;trend.forEach((p,i)=>{if(p[k]==null){pen=false;return}d+=(pen?'L':'M')+xs(i).toFixed(1)+' '+ys(p[k]).toFixed(1);pen=true});o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`+trend.map((p,i)=>p[k]==null?'':`<circle cx="${xs(i)}" cy="${ys(p[k])}" r="4.5" fill="${c}"><title>${esc(dShort(p.d))}: ${f1(p[k])}</title></circle>`).join('')});s.innerHTML=o}
+const roTr=new ResizeObserver(drawTrend);roTr.observe($('#tr-fig'));
+['#d-range','#d-player','#d-src'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='#d-player'&&role!=='coach')ls.set('cb.me',$(id).value);renderDash()}));
+$('#d-ai').addEventListener('click',async()=>{const m=$('#d-aimsg'),o=$('#d-aiout');if(!sample)return setMsg(m,'L\'AI non è disponibile in questa vista.','err');
+ const pid=$('#d-player').value,S=st.sessions.filter(inRange).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const sid=new Set(S.map(s=>s.id));const F=st.feedback.filter(f=>sid.has(f.sessionId)&&(!pid||f.playerId===pid));
+ if(!F.length)return setMsg(m,'Servono almeno alcuni feedback.','err');
+ const data=S.map(s=>{const g=F.filter(f=>f.sessionId===s.id);return`ALLENAMENTO ${s.date} "${s.title}": ${(s.drills||[]).map(d=>PHM[d.phase].l+' – '+d.name+(d.minutes?' ('+d.minutes+'′)':'')).join('; ')}\n`+g.map(f=>`- ${f.author==='coach'?'[coach su] ':''}${pName(f.playerId)}: voti ${RK.filter(k=>f.r&&f.r[k]).map(k=>k+' '+f.r[k]).join(', ')}${f.comment?' | "'+f.comment.slice(0,300)+'"':''}`).join('\n')}).join('\n\n');
+ const b=$('#d-ai');b.disabled=true;setMsg(m,'Sto scrivendo la sintesi…');o.hidden=false;o.textContent='';
+ try{const r=await sample(`Sei l'assistente dello staff tecnico della squadra di lacrosse Lacrosse Milano Baggataway. Voti da 1 a 5 (difficoltà: 3 = giusta, 5 = troppo difficile). Scrivi in italiano una sintesi per gli allenatori${pid?' sul giocatore '+pName(pid):' sulla squadra'}: 5-7 punti brevi, uno per riga, che iniziano con "• ": cosa funziona, cosa non è stato capito, difficoltà degli esercizi, condizione atletica e skills, eventuali segnali fisici da girare alla fisioterapista, 2 suggerimenti concreti per i prossimi allenamenti. Testo semplice, niente markdown.\n\nDATI:\n${data.slice(0,24000)}`,{onText:({text})=>{o.textContent=text}});o.textContent=r.text;setMsg(m,'')}
+ catch(e){setMsg(m,e&&e.code==='rate_limited'?'Troppe richieste, riprova tra poco.':'Sintesi non riuscita, riprova.','err');if(!o.textContent)o.hidden=true}finally{b.disabled=false}});
+
+/* ---------- history ---------- */
+const open=new Set();
+function renderHist(){const ss=sessSorted();
+ $('#h-list').innerHTML=ss.length?ss.map(s=>{const g=st.feedback.filter(f=>f.sessionId===s.id);const gp=g.filter(f=>f.author==='player');const se=avg(gp.map(sentOf));const c=sc(se);const ph=[...new Set((s.drills||[]).map(d=>d.phase))];const op=open.has(s.id);
+  return`<article class="sess"><button class="sh" data-open="${esc(s.id)}" aria-expanded="${op}"><span class="dt">${esc(dShort(s.date))}<small>${esc(dDay(s.date))}</small></span><span><span class="t">${esc(s.title||'Allenamento')}</span><span class="chips" style="margin-top:6px">${ph.map(p=>`<span class="chip" style="--c:${PHM[p]?PHM[p].c:'#888'};min-height:28px;padding:2px 9px;font-size:13px"><i></i>${PHM[p]?PHM[p].l:esc(p)}</span>`).join('')}</span></span><span class="s m">${s.coach?esc(s.coach)+' · ':''}${gp.length} feedback · <span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span></span></button>${op?detail(s,g):''}</article>`}).join(''):'<p class="empty">Nessun allenamento salvato. Il coach può aggiungerne uno da “Allenamento”.</p>'}
+function detail(s,g){const gp=g.filter(f=>f.author==='player'),gc=g.filter(f=>f.author==='coach');const co=role==='coach';
+ return`<div class="sd"><div class="scroll"><table class="stack"><thead><tr><th>Fase</th><th>Esercizio</th><th>Min</th><th>Note</th></tr></thead><tbody>${(s.drills||[]).map(d=>`<tr><td>${PHM[d.phase]?PHM[d.phase].l:esc(d.phase)}</td><td><b>${esc(d.name)}</b></td><td class="n">${d.minutes??'—'}</td><td>${esc(d.notes)}</td></tr>`).join('')}</tbody></table></div>
+ <div class="chips">${RK.map(k=>{const v=avg(gp.map(f=>f.r&&f.r[k]));if(v==null)return'';const c=k==='difficolta'?['var(--card)','var(--ink)']:rc(v);return`<span class="pill" style="--c:${c[0]};--fg:${c[1]};padding:5px 12px">${k==='difficolta'?'Difficoltà':k==='generale'?'Generale':k==='comprensione'?'Comprensione':AR.find(a=>a.k===k).l} ${f1(v)}</span>`}).join('')}</div>
+ <div>${[...gp,...gc].filter(f=>f.comment).map(cmt).join('')||'<p class="empty">Nessun commento per questa sessione.</p>'}</div>
+ ${co?`<div class="actions"><button class="btn" type="button" data-edit="${esc(s.id)}">Modifica esercizi</button><button class="btn ghost" type="button" data-eval="${esc(s.id)}">Valuta un giocatore</button><button class="btn ghost" type="button" data-delsess="${esc(s.id)}">Elimina</button></div>`:`<div class="actions"><button class="btn" type="button" data-eval="${esc(s.id)}">Lascia il tuo feedback</button></div>`}</div>`}
+$('#h-list').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.open){const id=t.dataset.open;open.has(id)?open.delete(id):open.add(id);renderHist();return}
+ if(t.dataset.edit)return editSession(t.dataset.edit);
+ if(t.dataset.eval){$('#fb-session').value=t.dataset.eval;loadExisting();location.hash='feedback';return}
+ if(t.dataset.delsess){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi? Cancella anche i feedback';return}
+  const id=t.dataset.delsess;t.disabled=true;try{for(const f of st.raw.filter(f=>f.sessionId===id))await write('feedback/'+f.id,null,'delete');await write('sessions/'+id,null,'delete');open.delete(id)}catch(er){note(errMsg(er))}}});
+
+/* ---------- roster ---------- */
+function renderRoster(){const pp=playersSorted();
+ $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Ruolo</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);return`<tr><td class="n">${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role)}</td><td class="n">${g.length}</td><td><span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span></td><td><div class="actions"><button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button><button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button></div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La rosa è vuota: aggiungi il primo giocatore.</td></tr></tbody>';
+ $('#r-demo').hidden=!(st.players.some(x=>x.demo)||st.sessions.some(x=>x.demo)||st.raw.some(x=>x.demo));renderStaff()}
+function renderStaff(){const n=staff&&Array.isArray(staff.coaches)?staff.coaches:[];$('#r-staff').innerHTML=n.length?n.map((x,i)=>`<span class="chip"><b>${esc(x)}</b>${x===coachName?' (tu)':`<button type="button" class="chip" style="min-height:30px;padding:0 10px" data-dels="${i}">Togli</button>`}</span>`).join(''):'<p class="empty">Nessun coach registrato.</p>'}
+$('#r-staff').addEventListener('click',async e=>{const b=e.target.closest('[data-dels]');if(!b||!staff)return;const n=[...staff.coaches];n.splice(+b.dataset.dels,1);try{await write('config/staff',{coaches:n},'update')}catch(er){note(errMsg(er))}});
+$('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#r-msg'),n=$('#r-name').value.trim();if(!n)return setMsg(m,'Scrivi il nome.','err');
+ const num=$('#r-num').value;try{await write('players/'+db.collection('players').doc().id,{name:n.slice(0,60),num:num===''?null:+num,role:$('#r-role').value,createdAt:Date.now()});$('#r-name').value='';$('#r-num').value='';setMsg(m,n+' aggiunto alla rosa.','ok');$('#r-name').focus()}catch(er){setMsg(m,errMsg(er),'err')}});
+$('#r-table').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.see){$('#d-player').value=t.dataset.see;renderDash();location.hash='dashboard';return}
+ if(t.dataset.delp){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi?';return}try{await write('players/'+t.dataset.delp,null,'delete')}catch(er){note(errMsg(er))}}});
+$('#r-demo').addEventListener('click',async()=>{const b=$('#r-demo'),m=$('#r-dmsg');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi? Restano solo i tuoi dati';return}
+ b.disabled=true;setMsg(m,'Pulizia in corso…');try{for(const c of ['feedback','sessions','players'])for(const d of (c==='feedback'?st.raw:st[c]).filter(x=>x.demo))await write(c+'/'+d.id,null,'delete');setMsg(m,'Dati di esempio eliminati.','ok')}catch(er){setMsg(m,errMsg(er),'err')}finally{b.disabled=false;b.dataset.sure='';b.textContent='Elimina i dati di esempio'}});
+
+/* ---------- boot ---------- */
+function renderAll(){syncSelects();renderDash();renderHist();renderRoster()}
+newSession();setRole('player');renderAll();
+(async()=>{
+ const uP=claude.use('user').then(async u=>{user=u;if(u)uid=await u.id().catch(()=>null)}).catch(()=>{});
+ claude.use('dictation').then(d=>{dict=d;setupDict()}).catch(()=>{});
+ claude.use('sample').then(async s=>{sample=s;if(!s){$('#d-ai').hidden=true;$('#se-ai').textContent='AI non disponibile';$('#se-photo').hidden=true;return}try{imgOK=!!(await s.limits()).images}catch(e){imgOK=false}$('#se-photo').hidden=!imgOK}).catch(()=>{});
+ db=await claude.use('db').catch(()=>null);
+ if(!db){note('I dati non sono raggiungibili: controlla la connessione e ricarica la pagina.');return}
+ const pending=new Set(['players','sessions','feedback']);const timer=setTimeout(()=>{if(pending.size)note('I dati non arrivano ancora: controlla la connessione.')},10000);
+ uP.then(()=>{if(uid)try{db.collection('data/users/'+uid).onSnapshot(s=>{mine.clear();s.docs.forEach(d=>mine.set(d.id,d.data()));refreshFB()},()=>{})}catch(e){}});
+ db.doc('config/staff').onSnapshot(s=>{staff=s.exists?s.data():null;if(!s.metadata.fromCache)staffLoaded=true;renderStaff();tryAuto()},()=>{staffLoaded=true});
+ for(const c of ['players','sessions','feedback'])db.collection(c).onSnapshot(snap=>{const rows=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(c==='feedback')st.raw=rows;else st[c]=rows;if(!snap.metadata.fromCache&&pending.delete(c)&&!pending.size){clearTimeout(timer);note('')}if(c==='feedback')refreshFB();else renderAll()},e=>{pending.delete(c);if(!pending.size)clearTimeout(timer);note('Non riesco a leggere i dati ('+(e&&e.code||'errore')+').')});
+})();
+}
+</script>
+</body>
+</html>
