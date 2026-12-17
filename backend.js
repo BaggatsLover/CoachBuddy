@@ -408,6 +408,7 @@
         presenceChannel = sb.channel('coachbuddy-presenze')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, fire)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'training_exceptions' }, fire)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'fines' }, fire)
           .subscribe();
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fire(); });
       }
@@ -415,6 +416,43 @@
     },
   };
   window.cbPresence = cbPresence;
+
+  /* ---------------- multe e regolamento ---------------- */
+  const cbFines = {
+    // 'write' (responsabile, admin) | 'read' (tesoriere) | null; vale con la sezione Presenze aperta
+    async role() {
+      const { data, error } = await sb.rpc('cb_fines_role');
+      if (error) throw pErr(error);
+      return data || null;
+    },
+    // le proprie multe, o tutte per chi gestisce (il database decide)
+    async list(playerId) {
+      let q = sb.from('fines').select('id,player_id,day,amount,reason,paid,paid_at,created_at').order('day', { ascending: false });
+      if (playerId) q = q.eq('player_id', playerId);
+      const { data, error } = await q;
+      if (error) throw pErr(error);
+      return (data || []).map((f) => Object.assign(f, { amount: Number(f.amount) }));
+    },
+    async add(playerId, day, amount, reason) {
+      const { error } = await sb.from('fines').insert({ player_id: playerId, day, amount, reason: reason || null });
+      if (error) throw pErr(error);
+    },
+    async setPaid(id, paid) {
+      const { error } = await sb.from('fines').update({ paid }).eq('id', id);
+      if (error) throw pErr(error);
+    },
+    async remove(id) {
+      const { error } = await sb.from('fines').delete().eq('id', id);
+      if (error) throw pErr(error);
+    },
+    // immagine del regolamento dallo spazio privato (link valido un'ora)
+    async rulesUrl(lang) {
+      const { data, error } = await sb.storage.from('regolamento').createSignedUrl('regole_' + (lang === 'en' ? 'en' : 'it') + '.png', 3600);
+      if (error) throw pErr(error);
+      return data.signedUrl;
+    },
+  };
+  window.cbFines = cbFines;
 
   /* ---------------- punto d'ingresso usato dall'app ---------------- */
   window.claude = {

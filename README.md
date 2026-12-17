@@ -46,6 +46,20 @@ Il telefono resta collegato a quella persona; il database decide cosa mostrare:
 - La password non è nel codice: nel database c'è solo la sua impronta (tabella `app_secrets`). Per cambiarla, dall'editor SQL di Supabase:
   `update public.app_secrets set hash = extensions.crypt('NUOVA', extensions.gen_salt('bf', 10)) where name = 'presenze';`
 
+### Multe
+- Nel tab **Presenze** ogni giocatore apre il **Regolamento multe** (italiano o inglese), vede le sue multe e segna **Ho pagato** (può annullare).
+- Il **responsabile assenze** e l'admin, nel Registro presenze, aggiungono una multa (importo in euro e causale facoltativa)
+  accanto a un'assenza o a un giocatore presente (es. ritardo); possono eliminarla o riportarla a "da pagare".
+- Lo **Storico multe** (con totali pagati e da pagare) lo vedono tesoriere, responsabile e admin; il tesoriere in sola lettura. I coach no.
+- Nella dashboard il giocatore vede le multe del periodo e il totale ancora da pagare.
+- Le immagini del regolamento stanno nello spazio privato `regolamento` di Supabase Storage (`regole_it.png`, `regole_en.png`):
+  le vede solo chi è entrato nell'app. Non sono nel repository. Per aggiornarle basta caricare un file con lo stesso nome
+  dal pannello Supabase (Storage → regolamento).
+
+### Aggiornamenti dell'app
+Quando cambia `backend.js`, aggiornare il numero di versione nel suo collegamento in `index.html`
+(`backend.js?v=...`), così i telefoni non usano una copia vecchia.
+
 ## Primo avvio
 
 1. In Supabase deve essere attivo l'accesso anonimo:

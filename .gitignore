@@ -9,3 +9,6 @@ supabase/.branches/
 
 # impostazioni locali di Claude Code
 .claude/
+
+# regolamento multe: sta nello spazio privato su Supabase, non nel repository pubblico
+/*.png

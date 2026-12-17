@@ -325,6 +325,12 @@ td.n{text-align:right;white-space:nowrap}
 <section class="view band" id="v-assenza" hidden>
  <h1>Presenze</h1>
  <p class="lead">Tocca un allenamento per segnalare che non ci sarai, oppure per revocare una segnalazione (fino al giorno stesso). Se non segnali nulla, risulti presente. Il riepilogo delle tue presenze è nella Dashboard.</p>
+ <div class="actions" style="margin-bottom:16px"><button class="btn" type="button" id="rules-open">Regolamento multe</button></div>
+ <div class="sheet" id="rules" hidden style="margin-bottom:24px;max-width:1000px">
+  <div class="actions"><span class="ql">Regolamento multe</span><button class="chip" type="button" data-lang="it" aria-pressed="true">Italiano</button><button class="chip" type="button" data-lang="en" aria-pressed="false">English</button><button class="chip" type="button" id="rules-x">Chiudi</button></div>
+  <img id="rules-img" alt="" style="width:100%;height:auto;border-radius:10px;background:#fff;display:block">
+  <p class="msg" id="rules-msg" role="status"></p>
+ </div>
  <div class="cal" id="a-cal"></div>
  <p class="cal-l"><span><i style="--c:var(--red)"></i>Allenamento</span><span><i style="--c:var(--orange)"></i>Assenza segnalata</span><span><i style="--c:var(--line)"></i>Nessun allenamento o annullato</span></p>
  <div class="sheet" id="a-panel" hidden style="margin-bottom:26px">
@@ -335,6 +341,10 @@ td.n{text-align:right;white-space:nowrap}
  </div>
  <h2>Le tue prossime assenze</h2>
  <div id="a-list"></div>
+ <h2 style="margin-top:30px">Le mie multe</h2>
+ <p class="hint" id="f-tot" style="margin-bottom:8px"></p>
+ <div id="f-mine"></div>
+ <p class="msg" id="f-mmsg" role="status"></p>
 </section>
 
 <section class="view band" id="v-presenze" hidden>
@@ -355,12 +365,18 @@ td.n{text-align:right;white-space:nowrap}
    <div class="scroll"><table class="stack" id="p-table"></table></div>
    <p class="msg" id="p-msg" role="status"></p>
   </div>
+  <div id="f-hist" hidden style="margin-top:30px">
+   <h2>Storico multe</h2>
+   <p class="hint" id="f-hsum" style="margin-bottom:8px"></p>
+   <div class="scroll"><table class="stack" id="f-htable"></table></div>
+   <p class="msg" id="f-hmsg" role="status"></p>
+  </div>
  </div>
 </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="backend.js"></script>
+<script src="backend.js?v=2026-12-17-multe"></script>
 <script>
 {
 const PH=[{k:'riscaldamento',l:'Riscaldamento fisico',c:'var(--yellow)'},{k:'atletica',l:'Parte atletica',c:'var(--orange)'},{k:'stecca',l:'Riscaldamento con stecca',c:'#8a8f98'},{k:'attacco',l:'Attacco',c:'var(--red)'},{k:'difesa',l:'Difesa',c:'var(--blue)'},{k:'centrocampo',l:'Centrocampo',c:'var(--green)'},{k:'partitella',l:'Partitella',c:'var(--ink)'}];
@@ -726,9 +742,10 @@ async function loadPresence(){if(!window.cbPresence||!me())return;
   const [ex,mine]=await Promise.all([cbPresence.exceptions(from,to),cbPresence.attendance(from,to,myPid())]);
   exc=new Map(ex.map(e=>[e.day,e]));myAtt=new Map(mine.map(r=>[r.day,r]));
   if(pres.role&&pres.unlocked){const [ro,all]=await Promise.all([cbPresence.roster(),cbPresence.attendance(from,to)]);pRoster=ro;allAtt=new Map(all.map(r=>[r.player_id+'|'+r.day,r]))}
-  else{pRoster=[];allAtt=new Map()}}
+  else{pRoster=[];allAtt=new Map()}
+  if(window.cbFines){finesRole=await cbFines.role();fines=await cbFines.list(finesRole&&pres.unlocked?undefined:myPid())}}
  catch(e){console.error(e)}
- presTabs();renderAssenza();renderPresenze();renderPresWidget();renderRoster()}
+ presTabs();renderAssenza();renderPresenze();renderPresWidget();renderRoster();renderMyFines();renderFinesHist()}
 let presT=null;const presReload=()=>{clearTimeout(presT);presT=setTimeout(loadPresence,300)};
 const ownDoc=()=>st.players.find(x=>x.id===myPid());
 function presTabs(){const o=ownDoc();$('#tab-ass').hidden=!me()||role!=='player'||(o?!plays(o):isCoach());
@@ -789,10 +806,10 @@ function renderPresenze(){if(!$('#p-cal'))return;if(!pres.role){$('#p-gate').hid
  if(!tr){$('#p-sum').textContent=e&&e.kind==='annullato'?'Allenamento annullato.':'Nessun allenamento in questo giorno.';$('#p-table').innerHTML='';return}
  const el=eligible(s),abs=el.filter(p=>isAbs(p.player_id,s));
  $('#p-sum').textContent=(s>t?'Allenamento in programma · ':'')+`Presenti ${el.length-abs.length} su ${el.length}`+(abs.length?` · assenti ${abs.length}`:'');
- $('#p-table').innerHTML=el.length?`<thead><tr><th>Giocatore</th><th>Stato</th><th>Dettaglio</th>${presCanWrite()?'<th></th>':''}</tr></thead><tbody>${el.map(p=>{const r=attRow(p.player_id,s),a=!!(r&&r.status==='assente');
+ $('#p-table').innerHTML=el.length?`<thead><tr><th>Giocatore</th><th>Stato</th><th>Dettaglio</th>${fShow()?'<th>Multe</th>':''}${presCanWrite()?'<th></th>':''}</tr></thead><tbody>${el.map(p=>{const r=attRow(p.player_id,s),a=!!(r&&r.status==='assente');
   const det=a?(r.source==='giocatore'?'Segnalata dal giocatore':'Segnata dal responsabile')+(r.reason?': '+r.reason:''):'';
   const nm=(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name;
-  return`<tr><td data-l="Giocatore"><b>${esc(nm)}</b></td><td data-l="Stato">${a?'<span class="pill" style="--c:var(--orange)">Assente</span>':'<span class="pill" style="--c:var(--green)">Presente</span>'}</td><td data-l="Dettaglio">${esc(det)}</td>${presCanWrite()?`<td><button class="chip" type="button" data-ps="${esc(p.player_id)}" data-st="${a?'presente':'assente'}">${a?'Segna presente':'Segna assente'}</button></td>`:''}</tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">Nessun giocatore in squadra in questa data.</td></tr></tbody>'}
+  return`<tr><td data-l="Giocatore"><b>${esc(nm)}</b></td><td data-l="Stato">${a?'<span class="pill" style="--c:var(--orange)">Assente</span>':'<span class="pill" style="--c:var(--green)">Presente</span>'}</td><td data-l="Dettaglio">${esc(det)}</td>${fShow()?`<td data-l="Multe">${fineCell(p.player_id,s)}</td>`:''}${presCanWrite()?`<td><div class="actions"><button class="chip" type="button" data-ps="${esc(p.player_id)}" data-st="${a?'presente':'assente'}">${a?'Segna presente':'Segna assente'}</button>${fCanWrite()?`<button class="chip" type="button" data-fadd="${esc(p.player_id)}">+ Multa</button>`:''}</div></td>`:''}</tr>${fineFor===p.player_id?fineForm(p,a):''}`}).join('')}</tbody>`:'<tbody><tr><td class="empty">Nessun giocatore in squadra in questa data.</td></tr></tbody>'}
 $('#p-cal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mv){calP=shiftMonth(calP,+b.dataset.mv);renderPresenze();return}
  if(b.dataset.day){selP=b.dataset.day;setMsg($('#p-msg'),'');renderPresenze();$('#p-panel').scrollIntoView({behavior:'smooth',block:'nearest'})}});
 $('#p-dayact').addEventListener('click',async e=>{const b=e.target.closest('[data-dk]');if(!b||!selP)return;
@@ -816,7 +833,7 @@ function renderPresWidget(){const box=$('#d-pres');if(!box)return;const per=$('#
  if(!me()){box.hidden=true;return}
  if(role!=='coach'){const o=ownDoc();if(!o||!plays(o)){box.hidden=true;return}
   const x=presStats(startOf(o.createdAt),s=>myAtt.get(s));const list=x.abs.slice(-6).reverse();
-  box.innerHTML=card('Le mie presenze',x.T-x.A,x.T,x.A,list.length?`<div>${list.map(s=>{const r=myAtt.get(s);return`<div class="cm"><b>${esc(dLong(s))}</b>${r.reason?' · '+esc(r.reason):''}</div>`}).join('')}</div>`:'');box.hidden=false;return}
+  box.innerHTML=card('Le mie presenze',x.T-x.A,x.T,x.A,(list.length?`<div>${list.map(s=>{const r=myAtt.get(s);return`<div class="cm"><b>${esc(dLong(s))}</b>${r.reason?' · '+esc(r.reason):''}</div>`}).join('')}</div>`:'')+myFinesWidget());box.hidden=false;return}
  if(!pres.role){box.hidden=true;return}
  if(!pres.unlocked){box.innerHTML='<h2>Presenze</h2><p class="hint">Per vedere le presenze della squadra tocca <b>Presenze</b> in alto e inserisci la password della sezione.</p>';box.hidden=false;return}
  const pid=$('#d-player').value;
@@ -824,6 +841,53 @@ function renderPresWidget(){const box=$('#d-pres');if(!box)return;const per=$('#
  let T=0,A=0;const low=[];pRoster.forEach(p=>{const x=presStats(startOf(p.created_at),s=>attRow(p.player_id,s));T+=x.T;A+=x.A;if(x.T)low.push([p.name,(x.T-x.A)/x.T,x.A])});
  low.sort((a,b)=>a[1]-b[1]);const worst=low.filter(x=>x[2]>0).slice(0,5);
  box.innerHTML=card('Presenze della squadra',T-A,T,A,worst.length?`<h3 style="margin-top:14px">Più assenze nel periodo</h3>${worst.map(x=>`<div class="prow"><span>${esc(x[0])}</span><div class="track"><span style="--c:var(--green);width:${Math.round(x[1]*100)}%"></span></div><b>${Math.round(x[1]*100)}% · ${x[2]} ass.</b></div>`).join('')}`:'');box.hidden=false}
+
+/* ---------- multe e regolamento ---------- */
+let fines=[],finesRole=null,fineFor=null,rulesLang='it';
+const eur=v=>Number(v||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const fShow=()=>!!finesRole&&pres.unlocked;
+const fCanWrite=()=>finesRole==='write'&&pres.unlocked;
+const myFines=()=>fines.filter(f=>f.player_id===myPid());
+const finePill=f=>f.paid?'<span class="pill" style="--c:var(--green)">Pagata</span>':'<span class="pill" style="--c:var(--red)">Da pagare</span>';
+const rosterName=pid=>{const p=pRoster.find(x=>x.player_id===pid);return p?(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name:'Giocatore rimosso'};
+// multe di un giocatore in un giorno, nel registro
+function fineCell(pid,s){const fs_=fines.filter(f=>f.player_id===pid&&f.day===s);if(!fs_.length)return'';
+ return fs_.map(f=>`<div style="margin:2px 0"><b>${eur(f.amount)}</b>${f.reason?' · '+esc(f.reason):''} ${finePill(f)}${fCanWrite()?` <button class="chip" type="button" data-fdel="${esc(f.id)}">Elimina</button>${f.paid?` <button class="chip" type="button" data-funpay="${esc(f.id)}">Da pagare</button>`:''}`:''}</div>`).join('')}
+function fineForm(p,abs){const cols=4+(fShow()?1:0);return`<tr class="f-form"><td colspan="${cols}"><div class="row2" style="align-items:end"><label>Importo (€)<input id="f-amount" type="text" inputmode="decimal" placeholder="2,00"></label><label>Causale (facoltativa)<input id="f-reason" maxlength="200" placeholder="${abs?'Es. assenza non comunicata':'Es. ritardo non comunicato'}"></label></div><div class="actions" style="margin-top:10px"><button class="btn primary" type="button" data-fsave="${esc(p.player_id)}">Salva multa</button><button class="btn ghost" type="button" data-fcancel="1">Annulla</button></div></td></tr>`}
+$('#p-table').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!selP)return;const m=$('#p-msg');
+ if(b.dataset.fadd){fineFor=fineFor===b.dataset.fadd?null:b.dataset.fadd;setMsg(m,'');renderPresenze();const i=$('#f-amount');if(i)i.focus();return}
+ if(b.dataset.fcancel){fineFor=null;renderPresenze();return}
+ if(b.dataset.fsave){const pid=b.dataset.fsave,raw=$('#f-amount').value.trim().replace(/\s|€/g,'').replace(',','.'),amt=Math.round(parseFloat(raw)*100)/100,reason=$('#f-reason').value.trim().slice(0,200);
+  if(!(amt>0&&amt<=1000))return setMsg(m,'Scrivi un importo valido, per esempio 2,00.','err');
+  b.disabled=true;try{await cbFines.add(pid,selP,amt,reason);fineFor=null;setMsg(m,'Multa di '+eur(amt)+' registrata per '+rosterName(pid)+'.','ok');await loadPresence()}catch(er){setMsg(m,'Multa non salvata: riapri la sezione e riprova.','err')}finally{b.disabled=false}return}
+ if(b.dataset.fdel){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi?';return}b.disabled=true;try{await cbFines.remove(b.dataset.fdel);await loadPresence()}catch(er){setMsg(m,'Non sono riuscito a eliminarla.','err')}return}
+ if(b.dataset.funpay){b.disabled=true;try{await cbFines.setPaid(b.dataset.funpay,false);await loadPresence()}catch(er){setMsg(m,'Modifica non riuscita.','err')}return}});
+// storico multe: tesoriere, responsabile e admin
+function renderFinesHist(){const box=$('#f-hist');if(!box)return;if(!fShow()){box.hidden=true;return}box.hidden=false;
+ const tot=fines.reduce((a,f)=>a+f.amount,0),paid=fines.filter(f=>f.paid).reduce((a,f)=>a+f.amount,0);
+ $('#f-hsum').textContent=fines.length?`${fines.length} ${fines.length===1?'multa':'multe'} · totale ${eur(tot)} · pagato ${eur(paid)} · da pagare ${eur(tot-paid)}`+(fCanWrite()?'':' · sola lettura'):'Nessuna multa registrata.';
+ $('#f-htable').innerHTML=fines.length?`<thead><tr><th>Data</th><th>Giocatore</th><th>Importo</th><th>Causale</th><th>Stato</th>${fCanWrite()?'<th></th>':''}</tr></thead><tbody>${fines.map(f=>`<tr><td data-l="Data">${esc(dShort(f.day))}</td><td data-l="Giocatore"><b>${esc(rosterName(f.player_id))}</b></td><td class="n" data-l="Importo">${eur(f.amount)}</td><td data-l="Causale">${esc(f.reason||'')}</td><td data-l="Stato">${finePill(f)}${f.paid&&f.paid_at?` <span class="hint">il ${esc(new Date(f.paid_at).toLocaleDateString('it-IT',{day:'numeric',month:'short'}))}</span>`:''}</td>${fCanWrite()?`<td><div class="actions"><button class="chip" type="button" data-fdel="${esc(f.id)}">Elimina</button>${f.paid?`<button class="chip" type="button" data-funpay="${esc(f.id)}">Da pagare</button>`:''}</div></td>`:''}</tr>`).join('')}</tbody>`:''}
+$('#f-htable').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const m=$('#f-hmsg');
+ if(b.dataset.fdel){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi?';return}b.disabled=true;try{await cbFines.remove(b.dataset.fdel);await loadPresence()}catch(er){setMsg(m,'Non sono riuscito a eliminarla.','err')}return}
+ if(b.dataset.funpay){b.disabled=true;try{await cbFines.setPaid(b.dataset.funpay,false);await loadPresence()}catch(er){setMsg(m,'Modifica non riuscita.','err')}}});
+// le mie multe (tab Presenze del giocatore): segno io che ho pagato
+function renderMyFines(){if(!$('#f-mine'))return;const mf=myFines(),due=mf.filter(f=>!f.paid).reduce((a,f)=>a+f.amount,0);
+ $('#f-tot').textContent=mf.length?(due?'Da pagare: '+eur(due)+'. Quando hai pagato, tocca “Ho pagato”.':'Hai pagato tutte le multe. Grazie!'):'Nessuna multa. Continua così!';
+ $('#f-mine').innerHTML=mf.map(f=>`<div class="cm"><div class="who"><b style="color:var(--ink)">${eur(f.amount)}</b><span>${esc(dLong(f.day))}</span>${finePill(f)}</div>${f.reason?`<p>${esc(f.reason)}</p>`:''}<div class="actions" style="margin-top:6px">${f.paid?`<button class="chip" type="button" data-mypaid="${esc(f.id)}" data-v="0">Annulla: non l'ho ancora pagata</button>`:`<button class="chip" type="button" data-mypaid="${esc(f.id)}" data-v="1">Ho pagato</button>`}</div></div>`).join('')}
+$('#f-mine').addEventListener('click',async e=>{const b=e.target.closest('[data-mypaid]');if(!b)return;const paid=b.dataset.v==='1';b.disabled=true;
+ try{await cbFines.setPaid(b.dataset.mypaid,paid);const f=fines.find(x=>x.id===b.dataset.mypaid);if(f){f.paid=paid;f.paid_at=paid?new Date().toISOString():null}renderMyFines();renderPresWidget();setMsg($('#f-mmsg'),paid?'Segnata come pagata: il tesoriere lo vedrà.':'Segnata di nuovo come da pagare.','ok');presReload()}
+ catch(er){setMsg($('#f-mmsg'),'Non sono riuscito a salvare: riprova.','err')}finally{b.disabled=false}});
+// multe nel widget della dashboard del giocatore
+function myFinesWidget(){const mf=myFines();if(!mf.length)return'';const r=+$('#d-range').value,t=today(),from=r?addD(t,-r):'0000';
+ const inP=mf.filter(f=>f.day>=from),due=mf.filter(f=>!f.paid).reduce((a,f)=>a+f.amount,0);
+ return`<h3 style="margin-top:18px">Multe</h3><p class="hint">${inP.length?inP.length+(inP.length===1?' multa':' multe')+' nel periodo ('+eur(inP.reduce((a,f)=>a+f.amount,0))+')':'Nessuna multa nel periodo'}${due?' · <b style="color:var(--red)">da pagare in tutto: '+eur(due)+'</b>':' · tutto pagato'}</p>${inP.slice(0,5).map(f=>`<div class="cm"><b>${eur(f.amount)}</b> · ${esc(dLong(f.day))}${f.reason?' · '+esc(f.reason):''} ${finePill(f)}</div>`).join('')}`}
+// regolamento (immagine nello spazio privato)
+async function showRules(lang){rulesLang=lang;$$('#rules [data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
+ const img=$('#rules-img');img.alt=lang==='en'?'Team fines rules (English)':'Regolamento multe di squadra (italiano)';setMsg($('#rules-msg'),'Carico il regolamento…');
+ try{img.src=await cbFines.rulesUrl(lang);img.onload=()=>setMsg($('#rules-msg'),'')}catch(e){img.removeAttribute('src');setMsg($('#rules-msg'),'Non riesco a caricare il regolamento: riprova.','err')}}
+$('#rules-open').addEventListener('click',()=>{$('#rules').hidden=false;showRules(rulesLang);$('#rules').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#rules-x').addEventListener('click',()=>{$('#rules').hidden=true});
+$$('#rules [data-lang]').forEach(b=>b.addEventListener('click',()=>showRules(b.dataset.lang)));
 
 /* ---------- boot ---------- */
 function renderAll(){syncSelects();renderDash();renderHist();renderRoster();presTabs();renderAssenza()}
