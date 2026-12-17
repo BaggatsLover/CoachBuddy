@@ -273,7 +273,7 @@ td.n{text-align:right;white-space:nowrap}
   <h3 id="r-ftitle" style="margin:0">Aggiungi alla squadra</h3>
   <div class="row2">
    <label>Nome<input id="r-name" autocomplete="off" placeholder="Nome e cognome"></label>
-   <label>Coach o giocatore?<select id="r-kind" required><option value="">Scegli…</option><option value="giocatore">Giocatore</option><option value="coach">Coach</option></select></label>
+   <label>Tipo<select id="r-kind" required><option value="">Scegli…</option><option value="giocatore">Giocatore</option><option value="coach-giocatore">Coach e giocatore</option><option value="coach">Solo coach</option></select></label>
    <label id="r-numl">Numero di maglia<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
    <label id="r-rolel">Ruolo<select id="r-role"><option>In valutazione</option><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
   </div>
@@ -394,6 +394,11 @@ const pName=id=>{const p=st.players.find(x=>x.id===id);return p?(p.num!=null&&p.
 const sById=id=>st.sessions.find(s=>s.id===id);
 const sessSorted=()=>[...st.sessions].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
 const playersSorted=()=>[...st.players].sort((a,b)=>String(a.name).localeCompare(String(b.name),'it'));
+/* tipo di persona: "staff" dà i permessi da coach, "plays" dice se un coach gioca anche */
+const plays=p=>!p.staff||!!p.plays;
+const kindOf=p=>p.staff?(p.plays?'coach-giocatore':'coach'):'giocatore';
+const KIND_L={'giocatore':'Giocatore','coach-giocatore':'Coach e giocatore','coach':'Solo coach'};
+const athletes=()=>playersSorted().filter(plays);
 const sentOf=f=>f.ai&&typeof f.ai.sentiment==='number'?f.ai.sentiment:(f.r&&f.r.generale?(f.r.generale-3)/2:null);
 const LEX={pos:['bene','ottim','divert','chiar','capit','miglior','soddisf','forte','bell','fiducia','energia','carica','contenta','contento','top','grande','utile','facile'],neg:['stanc','difficil','confus','non ho capito','male','dolor','fastidi','frustr','lent','pers','sbagli','fatica','noios','pesant','caos','non riesco','troppo']};
 const ALW=['dolor','male al','male alla','fastidi','infortun','caviglia','ginocchio','schiena','crampi','botta','stiramento','spalla','polso','tendine'];
@@ -445,7 +450,7 @@ function loadExisting(){const s=$('#fb-session').value,p=$('#fb-player').value;f
  paintForm()}
 function syncSelects(){
  const fill=(sel,opts,keep,empty)=>{if(document.activeElement===sel)return;const v=keep??sel.value;sel.innerHTML=(empty?`<option value="">${esc(empty)}</option>`:'')+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');if([...sel.options].some(o=>o.value===v))sel.value=v};
- const ss=sessSorted(),pp=playersSorted();
+ const ss=sessSorted(),pp=role==='coach'?athletes():playersSorted();
  const fsS=$('#fb-session'),fsP=$('#fb-player');const os=fsS.value,op=fsP.value;
  fill(fsS,ss.map(s=>[s.id,dShort(s.date)+' · '+(s.title||'Allenamento')]),fsS.value||(ss[0]&&ss[0].id)||'',ss.length?'':'Nessun allenamento ancora');
  fill(fsP,pp.map(p=>[p.id,(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name]),role==='coach'?fsP.value:myPid(),'Scegli il nome…');
@@ -529,7 +534,7 @@ function renderDash(){
  else{const ar=AR.filter(a=>A[a.k].n).sort((a,b)=>A[b.k].v-A[a.k].v);
   $('#d-head').textContent=!F.length?'Ancora nessun feedback in questo periodo':ar.length>1?`${ar[0].l}: punto di forza (${f1(A[ar[0].k].v)}). ${ar[ar.length-1].l}: da lavorare (${f1(A[ar[ar.length-1].k].v)})`:'Il quadro di '+who;
   $('#d-sub').textContent=`${pid?pName(pid):'Tutta la squadra'} · ${S.length} allenamenti · ${src==='coach'?'valutazioni del coach':'autovalutazioni dei giocatori'}`}
- const rate=S.length&&st.players.length?FP.length/(S.length*st.players.length):null;
+ const nAth=st.players.filter(plays).length;const rate=S.length&&nAth?FP.length/(S.length*nAth):null;
  const k=[[S.length,'allenamenti'],[F.length,src==='coach'?'valutazioni':'feedback ricevuti'],[pid?null:rate==null?'—':Math.round(rate*100)+'%','tasso di risposta'],[fs(sent),'sentiment medio (−100/+100)'],[f1(A.difficolta.v),'difficoltà media (3 = giusta)'],[f1(A.comprensione.v),'comprensione media /5']].filter(x=>x[0]!==null&&!(src==='coach'&&x[1].startsWith('difficoltà')));
  $('#d-kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
  $('#d-pitch').innerHTML=pitch(A);
@@ -591,15 +596,15 @@ function renderRoster(){renderRosterTable();
  $('#r-demo').hidden=!(st.players.some(x=>x.demo)||st.sessions.some(x=>x.demo)||st.raw.some(x=>x.demo));renderStaff();loadAccess()}
 const accessPill=id=>{const a=access.get(id);return !a?'<span class="empty">—</span>':a.active?'<span class="pill" style="--c:var(--green)">Entrato</span>':a.pending?'<span class="pill" style="--c:var(--yellow);--fg:#15171c">Codice inviato</span>':'<span class="pill" style="--c:var(--line);--fg:var(--ink)">Nessun codice</span>'};
 function renderRosterTable(){const pp=playersSorted(),mine=myPid();
- $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Tipo</th><th>Ruolo</th><th>Accesso</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const co=!!p.staff,self=p.id===mine,a=access.get(p.id);const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);
-  return`<tr><td class="n" data-l="N.">${co?'':esc(p.num??'')}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">Coach</span>':'Giocatore'}</td><td data-l="Ruolo">${co?'':esc(p.role)}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${co?'':g.length}</td><td data-l="Sentiment">${co?'':`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button>`}<button class="chip" type="button" data-editp="${esc(p.id)}">Modifica</button>${co?'':`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
+ $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Tipo</th><th>Ruolo</th><th>Accesso</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const co=!!p.staff,pl=plays(p),self=p.id===mine,a=access.get(p.id);const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);
+  return`<tr><td class="n" data-l="N.">${pl?esc(p.num??''):''}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?`<span class="pill" style="--c:var(--ink);--fg:var(--bg)">${KIND_L[kindOf(p)]}</span>`:'Giocatore'}</td><td data-l="Ruolo">${pl?esc(p.role):''}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${pl?g.length:''}</td><td data-l="Sentiment">${pl?`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`:''}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button>`}<button class="chip" type="button" data-editp="${esc(p.id)}">Modifica</button>${pl?`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`:''}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
 let accessT=null;
 function loadAccess(){if(!isCoach()||!window.cbAuth||role!=='coach')return;clearTimeout(accessT);accessT=setTimeout(async()=>{try{const rows=await cbAuth.rosterStatus();access=new Map(rows.map(r=>[r.player_id,r]));renderRosterTable()}catch(e){}},250)}
-function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
+function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.plays?' · gioca':''}${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
 /* codice personale appena creato: si mostra una volta sola */
 let codeMsg='';
 function showCode(p,code){codeMsg=`Ciao ${p.name}! Questo è il tuo codice personale per The Coach Buddy: ${code}\nApri ${location.origin+location.pathname} e inseriscilo. Funziona una volta sola: non girarlo a nessuno.`;
- $('#r-code-who').textContent='Codice personale di '+p.name+(p.staff?' (coach)':'');$('#r-code-val').textContent=code;setMsg($('#r-code-msg'),'');$('#r-code').hidden=false;$('#r-code').scrollIntoView({behavior:'smooth',block:'center'})}
+ $('#r-code-who').textContent='Codice personale di '+p.name+' ('+KIND_L[kindOf(p)].toLowerCase()+')';$('#r-code-val').textContent=code;setMsg($('#r-code-msg'),'');$('#r-code').hidden=false;$('#r-code').scrollIntoView({behavior:'smooth',block:'center'})}
 async function makeCode(p){const code=await cbAuth.createInvite(p.id);showCode(p,code);loadAccess()}
 $('#r-code-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codeMsg);setMsg($('#r-code-msg'),'Messaggio copiato: incollalo su WhatsApp.','ok')}catch(e){setMsg($('#r-code-msg'),'Copia non riuscita: scrivi il codice a mano.','err')}});
 $('#r-code-share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({text:codeMsg})}catch(e){}}else $('#r-code-copy').click()});
@@ -608,20 +613,20 @@ const kindSync=()=>{const co=$('#r-kind').value==='coach';$('#r-numl').hidden=co
 $('#r-kind').addEventListener('change',kindSync);
 /* modifica di una persona già in squadra: si riusa lo stesso modulo */
 let rEdit=null;
-function resetRosterForm(){rEdit=null;$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';$('#r-kind').disabled=false;$('#r-role').value='In valutazione';kindSync();
+function resetRosterForm(){rEdit=null;$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';[...$('#r-kind').options].forEach(o=>o.disabled=false);$('#r-role').value='In valutazione';kindSync();
  $('#r-ftitle').textContent='Aggiungi alla squadra';$('#r-save').textContent='Aggiungi alla squadra';$('#r-cancel').hidden=true}
-function startEdit(p){rEdit=p.id;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=p.staff?'coach':'giocatore';
- // un coach non può togliersi da solo il ruolo di coach
- $('#r-kind').disabled=p.id===myPid();
- const r=$('#r-role');if(p.role&&![...r.options].some(o=>o.value===p.role))r.insertAdjacentHTML('beforeend',`<option>${esc(p.role)}</option>`);r.value=p.staff?'In valutazione':(p.role||'In valutazione');kindSync();
+function startEdit(p){rEdit=p.id;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=kindOf(p);
+ // un coach non può togliersi da solo i permessi da coach (può però scegliere se gioca)
+ const self=p.id===myPid();[...$('#r-kind').options].forEach(o=>o.disabled=self&&o.value==='giocatore');
+ const r=$('#r-role'),rv=plays(p)&&p.role&&p.role!=='Staff'?p.role:'In valutazione';if(![...r.options].some(o=>o.value===rv))r.insertAdjacentHTML('beforeend',`<option>${esc(rv)}</option>`);r.value=rv;kindSync();
  $('#r-ftitle').textContent='Modifica: '+(p.name||'');$('#r-save').textContent='Salva modifiche';$('#r-cancel').hidden=false;setMsg($('#r-msg'),'');
  $('#r-form').scrollIntoView({behavior:'smooth',block:'start'});$('#r-name').focus()}
 $('#r-cancel').addEventListener('click',()=>{resetRosterForm();setMsg($('#r-msg'),'')});
 $('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#r-msg'),n=$('#r-name').value.trim(),kind=$('#r-kind').value;if(!n)return setMsg(m,'Scrivi il nome.','err');
- if(!kind)return setMsg(m,'Indica se è un coach o un giocatore.','err');
- const co=kind==='coach',num=$('#r-num').value;
- if(!co&&num!==''&&(!Number.isInteger(+num)||+num<0||+num>99))return setMsg(m,'Il numero di maglia va da 0 a 99.','err');
- const fields={name:n.slice(0,60),num:co||num===''?null:+num,role:co?'Staff':$('#r-role').value,staff:co};
+ if(!KIND_L[kind])return setMsg(m,'Indica il tipo: giocatore, coach e giocatore, o solo coach.','err');
+ const co=kind!=='giocatore',pl=kind!=='coach',num=$('#r-num').value;
+ if(pl&&num!==''&&(!Number.isInteger(+num)||+num<0||+num>99))return setMsg(m,'Il numero di maglia va da 0 a 99.','err');
+ const fields={name:n.slice(0,60),num:!pl||num===''?null:+num,role:pl?$('#r-role').value:'Staff',staff:co,plays:pl};
  if(rEdit){const id=rEdit,old=st.players.find(x=>x.id===id),changed=old&&!!old.staff!==co;
   try{await write('players/'+id,fields,'update');resetRosterForm();setMsg(m,'Modifiche salvate'+(changed?(co?': ora è coach e vede i dati di tutti.':': ora è giocatore e vede solo i suoi dati.'):'.'),'ok')}catch(er){setMsg(m,errMsg(er),'err')}return}
  const id=db.collection('players').doc().id,doc=Object.assign(fields,{createdAt:Date.now()});

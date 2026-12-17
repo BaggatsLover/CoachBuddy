@@ -26,7 +26,9 @@ Il telefono resta collegato a quella persona; il database decide cosa mostrare:
 | La propria scheda e i propri voti | sì | sì |
 | Nomi, voti e feedback degli altri | no | sì |
 
-- Chi è coach lo decide la squadra: quando si aggiunge una persona bisogna scegliere **Coach** o **Giocatore**.
+- Quando si aggiunge una persona bisogna sceglierne il tipo: **Giocatore**, **Coach e giocatore** o **Solo coach**.
+  I coach (anche quelli che giocano) vedono i dati di tutti; chi gioca ha numero di maglia, ruolo e lascia i feedback.
+- Ruoli: In valutazione, Attacco, Centrocampo, Difesa, Portiere. Con **Modifica** il coach aggiorna una scheda.
 - **Nuovo codice** scollega il telefono che quella persona usava prima (utile se cambia telefono).
 - Le **valutazioni dei coach** sono in più cifrate con la password dello staff.
 - I **commenti dei giocatori** sono cifrati con la chiave pubblica dello staff: li leggono solo i coach.
