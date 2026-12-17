@@ -59,7 +59,8 @@ button,input,select,textarea{font:inherit;color:inherit}
   </div>
   <div class="role" id="role-switch" role="group" aria-label="Chi sta usando l'app" hidden>
    <button type="button" data-role="player" aria-pressed="true">Giocatore</button>
-   <button type="button" data-role="coach" aria-pressed="false">Coach</button>
+   <button type="button" data-role="coach" aria-pressed="false" id="role-coach" hidden>Coach</button>
+   <button type="button" data-role="presenze" aria-pressed="false" id="role-pres" hidden>Presenze</button>
   </div>
   <button type="button" id="logout" class="out" hidden>Esci</button>
   <nav class="tabs" aria-label="Sezioni">
@@ -67,8 +68,7 @@ button,input,select,textarea{font:inherit;color:inherit}
    <a href="#allenamento" data-v="allenamento" class="co">Allenamento</a>
    <a href="#feedback" data-v="feedback" id="tab-fb">Il mio feedback</a>
    <a href="#storico" data-v="storico">Storico</a>
-   <a href="#assenza" data-v="assenza" id="tab-ass" hidden>Segnala un'assenza</a>
-   <a href="#presenze" data-v="presenze" id="tab-pres" hidden>Presenze</a>
+   <a href="#assenza" data-v="assenza" id="tab-ass" hidden>Presenze</a>
    <a href="#squadra" data-v="squadra" class="co">Squadra</a>
   </nav>
  </div>
@@ -323,10 +323,10 @@ td.n{text-align:right;white-space:nowrap}
 .flags .hint{flex-basis:100%}
 </style>
 <section class="view band" id="v-assenza" hidden>
- <h1>Segnala un'assenza</h1>
- <p class="lead">Tocca un giorno di allenamento per avvisare che non ci sarai. Puoi annullare la segnalazione fino al giorno stesso. Se non segnali nulla, risulti presente.</p>
+ <h1>Presenze</h1>
+ <p class="lead">Tocca un allenamento per segnalare che non ci sarai, oppure per revocare una segnalazione (fino al giorno stesso). Se non segnali nulla, risulti presente. Il riepilogo delle tue presenze è nella Dashboard.</p>
  <div class="cal" id="a-cal"></div>
- <p class="cal-l"><span><i style="--c:var(--red)"></i>Allenamento</span><span><i style="--c:var(--orange)"></i>Assenza</span><span><i style="--c:var(--line)"></i>Nessun allenamento o annullato</span></p>
+ <p class="cal-l"><span><i style="--c:var(--red)"></i>Allenamento</span><span><i style="--c:var(--orange)"></i>Assenza segnalata</span><span><i style="--c:var(--line)"></i>Nessun allenamento o annullato</span></p>
  <div class="sheet" id="a-panel" hidden style="margin-bottom:26px">
   <h3 id="a-day" style="margin:0"></h3>
   <p id="a-state" class="hint"></p>
@@ -338,7 +338,7 @@ td.n{text-align:right;white-space:nowrap}
 </section>
 
 <section class="view band" id="v-presenze" hidden>
- <h1>Presenze</h1>
+ <h1>Registro presenze</h1>
  <form class="sheet" id="p-gate" novalidate hidden>
   <p style="margin:0">Sezione riservata a coach, responsabile assenze, tesoriere e admin. Inserisci la password della sezione: su questo telefono resta aperta per 30 giorni.</p>
   <label>Password<input type="password" id="p-pw" autocomplete="off"></label>
@@ -476,8 +476,8 @@ const setMsg=(el,t,k)=>{el.textContent=t;el.className='msg'+(k?' '+k:'')};
 
 /* ---------- role + routing ---------- */
 const VIEWS=['dashboard','allenamento','feedback','storico','squadra','assenza','presenze'],CO=['allenamento','squadra'];
-function setRole(r){if(r==='coach'&&!isCoach())r='player';if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('#fb-player').closest('label').hidden=r!=='coach';$('#d-player').hidden=r!=='coach';$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();route()}
-function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v))||(v==='presenze'&&$('#tab-pres').hidden)||(v==='assenza'&&$('#tab-ass').hidden))v=role==='coach'?'dashboard':'feedback';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend()}
+function setRole(r){if(r==='coach'&&!isCoach())r='player';if(r==='presenze'&&!pres.role)r='player';if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('.tabs').hidden=r==='presenze';$('#fb-player').closest('label').hidden=r!=='coach';$('#d-player').hidden=r!=='coach';$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();presTabs();route()}
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v))||v==='presenze'||(v==='assenza'&&$('#tab-ass').hidden))v=role==='coach'?'dashboard':'feedback';if(role==='presenze')v='presenze';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend();if(v==='presenze')renderPresenze()}
 $$('.role button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.role==='player'&&ckey){ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();refreshFB()}setRole(b.dataset.role)}));
 addEventListener('hashchange',route);
 
@@ -731,9 +731,11 @@ async function loadPresence(){if(!window.cbPresence||!me())return;
  presTabs();renderAssenza();renderPresenze();renderPresWidget();renderRoster()}
 let presT=null;const presReload=()=>{clearTimeout(presT);presT=setTimeout(loadPresence,300)};
 const ownDoc=()=>st.players.find(x=>x.id===myPid());
-function presTabs(){const o=ownDoc();$('#tab-ass').hidden=!me()||(o?!plays(o):isCoach());$('#tab-pres').hidden=!pres.role;
+function presTabs(){const o=ownDoc();$('#tab-ass').hidden=!me()||role!=='player'||(o?!plays(o):isCoach());
+ $('#role-coach').hidden=!isCoach();$('#role-pres').hidden=!pres.role;$('#role-switch').hidden=!me()||!(isCoach()||pres.role);
+ if(role==='presenze'&&!pres.role){setRole('player');return}
  // le schede compaiono dopo aver letto i permessi: si riallinea la pagina aperta
- const v=location.hash.slice(1);if(v==='assenza'||v==='presenze')route()}
+ const v=location.hash.slice(1);if(v==='assenza'||role==='presenze')route()}
 function calHTML(month,cellFn){const [y,m]=month.split('-').map(Number);const first=new Date(y,m-1,1),lead=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
  let h=`<div class="cal-h"><button type="button" class="chip" data-mv="-1" aria-label="Mese precedente">‹ Prima</button><b>${first.toLocaleDateString('it-IT',{month:'long',year:'numeric'})}</b><button type="button" class="chip" data-mv="1" aria-label="Mese successivo">Dopo ›</button></div><div class="cal-g">`+PDAYS.map(d=>`<span class="cal-w">${d}</span>`).join('')+'<span></span>'.repeat(lead);
  for(let i=1;i<=days;i++){const s=`${y}-${pad(m)}-${pad(i)}`,c=cellFn(s);h+=`<button type="button" class="cal-d ${c.cls}" data-day="${s}" aria-label="${esc(c.aria)}" aria-pressed="${!!c.sel}"><span class="n">${i}</span>${c.tag?`<span class="t">${esc(c.tag)}</span>`:''}</button>`}
@@ -744,15 +746,16 @@ function baseCell(s){const e=exc.get(s),tr=isTraining(s),t=today();
  return{cls:[tr?'tr':'',e&&e.kind==='annullato'?'ann':'',s<t?'past':'',s===t?'oggi':''].join(' '),tag,aria:dLong(s)+(tag?' · '+tag:'')}}
 
 /* segnala un'assenza (giocatore) */
-function renderAssenza(){if(!$('#a-cal'))return;const t=today(),o=ownDoc(),start=startOf(o&&o.createdAt);
+function renderAssenza(){if(!$('#a-cal'))return;const t=today();
+ // qui il giocatore può solo segnalare o revocare: i giorni passati non mostrano lo stato
  $('#a-cal').innerHTML=calHTML(calA,s=>{const c=baseCell(s),r=myAtt.get(s);
-  if(r&&r.status==='assente'&&(isTraining(s)||r.source==='responsabile')){c.cls+=' abs';c.tag=s<t?'Assente':'Assenza segnalata'}
-  else if(isTraining(s)&&s<t&&s>=start){c.cls+=' pres';c.tag='Presente'}
+  if(s>=t&&r&&r.status==='assente'&&isTraining(s)){c.cls+=' abs';c.tag='Assenza segnalata'}
+  if(s<t&&c.tag)c.tag='';
   c.sel=s===selA;c.aria+=c.tag&&!c.aria.includes(c.tag)?' · '+c.tag:'';return c});
  const pnl=$('#a-panel');if(!selA){pnl.hidden=true}else{pnl.hidden=false;const r=myAtt.get(selA),tr=isTraining(selA),fut=selA>=t,abs=r&&r.status==='assente';
   $('#a-day').textContent=dLong(selA);let state='',canSend=false,canUndo=false;
   if(!tr)state=exc.get(selA)?'Allenamento annullato.':'Nessun allenamento in questo giorno.';
-  else if(!fut)state=abs?'Risultavi assente'+(r.reason?' ('+r.reason+')':'')+'.':selA<start?'Non eri ancora in squadra.':'Risultavi presente.';
+  else if(!fut)state='Giorno passato: le assenze si segnalano solo per oggi o per i prossimi allenamenti.';
   else if(abs&&r.source==='giocatore'){state='Hai segnalato che non ci sarai'+(r.reason?': '+r.reason:'')+'.';canUndo=true}
   else if(abs){state='Il responsabile ti ha segnato assente'+(r.reason?': '+r.reason:'')+'.'}
   else{state='Allenamento in programma. Se non puoi esserci, segnalalo qui.';canSend=true}
@@ -815,7 +818,7 @@ function renderPresWidget(){const box=$('#d-pres');if(!box)return;const per=$('#
   const x=presStats(startOf(o.createdAt),s=>myAtt.get(s));const list=x.abs.slice(-6).reverse();
   box.innerHTML=card('Le mie presenze',x.T-x.A,x.T,x.A,list.length?`<div>${list.map(s=>{const r=myAtt.get(s);return`<div class="cm"><b>${esc(dLong(s))}</b>${r.reason?' · '+esc(r.reason):''}</div>`}).join('')}</div>`:'');box.hidden=false;return}
  if(!pres.role){box.hidden=true;return}
- if(!pres.unlocked){box.innerHTML='<h2>Presenze</h2><p class="hint">Per vedere le presenze della squadra apri la sezione <a href="#presenze">Presenze</a> con la sua password.</p>';box.hidden=false;return}
+ if(!pres.unlocked){box.innerHTML='<h2>Presenze</h2><p class="hint">Per vedere le presenze della squadra tocca <b>Presenze</b> in alto e inserisci la password della sezione.</p>';box.hidden=false;return}
  const pid=$('#d-player').value;
  if(pid){const p=pRoster.find(x=>x.player_id===pid);if(!p){box.hidden=true;return}const x=presStats(startOf(p.created_at),s=>attRow(pid,s));box.innerHTML=card('Presenze di '+p.name,x.T-x.A,x.T,x.A);box.hidden=false;return}
  let T=0,A=0;const low=[];pRoster.forEach(p=>{const x=presStats(startOf(p.created_at),s=>attRow(p.player_id,s));T+=x.T;A+=x.A;if(x.T)low.push([p.name,(x.T-x.A)/x.T,x.A])});
@@ -846,7 +849,7 @@ async function enter(){
  try{if(await cbAuth.me())return true}catch(e){showEntry('Non riesco a collegarmi: controlla la connessione e ricarica la pagina.',true);return false}
  let setup=false;try{setup=await cbAuth.setupNeeded()}catch(e){}
  return new Promise(res=>{entryDone=res;showEntry('',false,setup)})}
-function applyMe(){const m=me();$('#role-switch').hidden=!m.coach;$('#brand-sub').textContent='Lacrosse Milano Baggataway · '+m.name;setRole(m.coach&&role==='coach'?'coach':'player');
+function applyMe(){const m=me();presTabs();$('#brand-sub').textContent='Lacrosse Milano Baggataway · '+m.name;setRole(m.coach&&role==='coach'?'coach':'player');
  loadPresence();if(window.cbPresence)cbPresence.onChange(presReload)}
 
 newSession();setRole('player');renderAll();

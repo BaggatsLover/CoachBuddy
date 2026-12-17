@@ -37,10 +37,10 @@ Il telefono resta collegato a quella persona; il database decide cosa mostrare:
 
 ### Presenze
 - Gli allenamenti sono il **martedì e il venerdì**; chi può scrivere nella sezione Presenze può annullare un giorno o aggiungerne uno extra.
-- Ognuno risulta **presente**, salvo assenza segnalata da lui (tab **Segnala un'assenza**, solo per oggi o giorni futuri, motivo facoltativo) o segnata dal responsabile.
+- Ognuno risulta **presente**, salvo assenza segnalata da lui o segnata dal responsabile. Nel tab **Presenze** (vista giocatore, accanto a Storico) il giocatore può solo segnalare o revocare la propria assenza, per oggi o giorni futuri, con motivo facoltativo.
 - Le presenze contano dal giorno in cui la persona è stata inserita in squadra.
 - In dashboard il widget **Presenze** segue il filtro del periodo.
-- La sezione **Presenze** (calendario con presenti e assenti per allenamento) la vedono coach, responsabile assenze, tesoriere e admin,
+- Il **Registro presenze** (calendario con presenti e assenti per allenamento) si apre dal pulsante **Presenze** in alto, accanto a Giocatore/Coach: mostra solo il registro. Lo vedono coach, responsabile assenze, tesoriere e admin,
   dopo la password della sezione (resta aperta 30 giorni sul telefono). Scrivono solo **responsabile assenze** e **admin**.
 - I ruoli facoltativi *Responsabile assenze* e *Tesoriere* si assegnano in Squadra e solo l'admin può cambiarli.
 - La password non è nel codice: nel database c'è solo la sua impronta (tabella `app_secrets`). Per cambiarla, dall'editor SQL di Supabase:
