@@ -270,13 +270,14 @@ td.n{text-align:right;white-space:nowrap}
  <h1>La squadra</h1>
  <p class="lead">Chi fa parte della squadra. Ognuno entra nell'app con il proprio codice personale e vede solo i propri dati; i coach vedono tutto.</p>
  <form class="sheet" id="r-form" novalidate style="margin-bottom:26px">
+  <h3 id="r-ftitle" style="margin:0">Aggiungi alla squadra</h3>
   <div class="row2">
    <label>Nome<input id="r-name" autocomplete="off" placeholder="Nome e cognome"></label>
    <label>Coach o giocatore?<select id="r-kind" required><option value="">Scegli…</option><option value="giocatore">Giocatore</option><option value="coach">Coach</option></select></label>
-   <label id="r-numl">Numero<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
-   <label id="r-rolel">Ruolo<select id="r-role"><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
+   <label id="r-numl">Numero di maglia<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
+   <label id="r-rolel">Ruolo<select id="r-role"><option>In valutazione</option><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
   </div>
-  <div class="actions"><button class="btn primary" type="submit">Aggiungi alla squadra</button><p class="msg" id="r-msg" role="status"></p></div>
+  <div class="actions"><button class="btn primary" type="submit" id="r-save">Aggiungi alla squadra</button><button class="btn ghost" type="button" id="r-cancel" hidden>Annulla</button><p class="msg" id="r-msg" role="status"></p></div>
  </form>
  <div class="ai" id="r-code" hidden style="margin:0 0 26px;max-width:760px">
   <p style="margin:0 0 6px" id="r-code-who"></p>
@@ -591,7 +592,7 @@ function renderRoster(){renderRosterTable();
 const accessPill=id=>{const a=access.get(id);return !a?'<span class="empty">—</span>':a.active?'<span class="pill" style="--c:var(--green)">Entrato</span>':a.pending?'<span class="pill" style="--c:var(--yellow);--fg:#15171c">Codice inviato</span>':'<span class="pill" style="--c:var(--line);--fg:var(--ink)">Nessun codice</span>'};
 function renderRosterTable(){const pp=playersSorted(),mine=myPid();
  $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Tipo</th><th>Ruolo</th><th>Accesso</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const co=!!p.staff,self=p.id===mine,a=access.get(p.id);const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);
-  return`<tr><td class="n" data-l="N.">${co?'':esc(p.num??'')}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">Coach</span>':'Giocatore'}</td><td data-l="Ruolo">${co?'':esc(p.role)}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${co?'':g.length}</td><td data-l="Sentiment">${co?'':`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button><button class="chip" type="button" data-kind="${esc(p.id)}">${co?'Rendi giocatore':'Rendi coach'}</button>`}${co?'':`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
+  return`<tr><td class="n" data-l="N.">${co?'':esc(p.num??'')}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">Coach</span>':'Giocatore'}</td><td data-l="Ruolo">${co?'':esc(p.role)}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${co?'':g.length}</td><td data-l="Sentiment">${co?'':`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button>`}<button class="chip" type="button" data-editp="${esc(p.id)}">Modifica</button>${co?'':`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
 let accessT=null;
 function loadAccess(){if(!isCoach()||!window.cbAuth||role!=='coach')return;clearTimeout(accessT);accessT=setTimeout(async()=>{try{const rows=await cbAuth.rosterStatus();access=new Map(rows.map(r=>[r.player_id,r]));renderRosterTable()}catch(e){}},250)}
 function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
@@ -605,20 +606,33 @@ $('#r-code-share').addEventListener('click',async()=>{if(navigator.share){try{aw
 $('#r-code-x').addEventListener('click',()=>{$('#r-code').hidden=true;$('#r-code-val').textContent='';codeMsg=''});
 const kindSync=()=>{const co=$('#r-kind').value==='coach';$('#r-numl').hidden=co;$('#r-rolel').hidden=co};
 $('#r-kind').addEventListener('change',kindSync);
+/* modifica di una persona già in squadra: si riusa lo stesso modulo */
+let rEdit=null;
+function resetRosterForm(){rEdit=null;$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';$('#r-kind').disabled=false;$('#r-role').value='In valutazione';kindSync();
+ $('#r-ftitle').textContent='Aggiungi alla squadra';$('#r-save').textContent='Aggiungi alla squadra';$('#r-cancel').hidden=true}
+function startEdit(p){rEdit=p.id;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=p.staff?'coach':'giocatore';
+ // un coach non può togliersi da solo il ruolo di coach
+ $('#r-kind').disabled=p.id===myPid();
+ const r=$('#r-role');if(p.role&&![...r.options].some(o=>o.value===p.role))r.insertAdjacentHTML('beforeend',`<option>${esc(p.role)}</option>`);r.value=p.staff?'In valutazione':(p.role||'In valutazione');kindSync();
+ $('#r-ftitle').textContent='Modifica: '+(p.name||'');$('#r-save').textContent='Salva modifiche';$('#r-cancel').hidden=false;setMsg($('#r-msg'),'');
+ $('#r-form').scrollIntoView({behavior:'smooth',block:'start'});$('#r-name').focus()}
+$('#r-cancel').addEventListener('click',()=>{resetRosterForm();setMsg($('#r-msg'),'')});
 $('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#r-msg'),n=$('#r-name').value.trim(),kind=$('#r-kind').value;if(!n)return setMsg(m,'Scrivi il nome.','err');
  if(!kind)return setMsg(m,'Indica se è un coach o un giocatore.','err');
- const co=kind==='coach',num=$('#r-num').value,id=db.collection('players').doc().id;
- const doc={name:n.slice(0,60),num:co||num===''?null:+num,role:co?'Staff':$('#r-role').value,staff:co,createdAt:Date.now()};
- try{await write('players/'+id,doc);$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';kindSync();setMsg(m,n+' aggiunto alla squadra.','ok');
+ const co=kind==='coach',num=$('#r-num').value;
+ if(!co&&num!==''&&(!Number.isInteger(+num)||+num<0||+num>99))return setMsg(m,'Il numero di maglia va da 0 a 99.','err');
+ const fields={name:n.slice(0,60),num:co||num===''?null:+num,role:co?'Staff':$('#r-role').value,staff:co};
+ if(rEdit){const id=rEdit,old=st.players.find(x=>x.id===id),changed=old&&!!old.staff!==co;
+  try{await write('players/'+id,fields,'update');resetRosterForm();setMsg(m,'Modifiche salvate'+(changed?(co?': ora è coach e vede i dati di tutti.':': ora è giocatore e vede solo i suoi dati.'):'.'),'ok')}catch(er){setMsg(m,errMsg(er),'err')}return}
+ const id=db.collection('players').doc().id,doc=Object.assign(fields,{createdAt:Date.now()});
+ try{await write('players/'+id,doc);resetRosterForm();setMsg(m,n+' aggiunto alla squadra.','ok');
   try{await makeCode(Object.assign({id},doc))}catch(er){setMsg(m,n+' aggiunto, ma il codice non è stato creato: usa “Crea codice” nella tabella.','err')}}catch(er){setMsg(m,errMsg(er),'err')}});
 $('#r-table').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.see){$('#d-player').value=t.dataset.see;renderDash();location.hash='dashboard';return}
  if(t.dataset.code){const p=st.players.find(x=>x.id===t.dataset.code),a=access.get(t.dataset.code);if(!p)return;
   if(a&&a.active&&p.id!==myPid()&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi? Il suo telefono verrà scollegato';return}
   t.disabled=true;try{await makeCode(p)}catch(er){note('Codice non creato: riprova.')}finally{t.disabled=false}return}
- if(t.dataset.kind){const p=st.players.find(x=>x.id===t.dataset.kind);if(!p)return;
-  if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent=p.staff?'Confermi? Vedrà solo i suoi dati':'Confermi? Vedrà i dati di tutti';return}
-  try{await write('players/'+p.id,p.staff?{staff:false,role:'Attacco'}:{staff:true,role:'Staff'},'update')}catch(er){note(errMsg(er))}return}
+ if(t.dataset.editp){const p=st.players.find(x=>x.id===t.dataset.editp);if(p)startEdit(p);return}
  if(t.dataset.delp){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi?';return}try{await write('players/'+t.dataset.delp,null,'delete')}catch(er){note(errMsg(er))}}});
 $('#r-demo').addEventListener('click',async()=>{const b=$('#r-demo'),m=$('#r-dmsg');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi? Restano solo i tuoi dati';return}
  b.disabled=true;setMsg(m,'Pulizia in corso…');try{for(const c of ['feedback','sessions','players'])for(const d of (c==='feedback'?st.raw:st[c]).filter(x=>x.demo))await write(c+'/'+d.id,null,'delete');setMsg(m,'Dati di esempio eliminati.','ok')}catch(er){setMsg(m,errMsg(er),'err')}finally{b.disabled=false;b.dataset.sure='';b.textContent='Elimina i dati di esempio'}});
