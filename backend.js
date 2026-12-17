@@ -338,6 +338,84 @@
     };
   }
 
+  /* ---------------- presenze: calendario, assenze e sezione protetta ---------------- */
+  const pErr = (e) => ({ code: (e && e.code) || 'unavailable', message: (e && e.message) || '' });
+  const presenceListeners = new Set();
+  let presenceChannel = null;
+  const cbPresence = {
+    // { role: 'write' | 'read' | null, unlocked, admin }
+    async status() {
+      const { data, error } = await sb.rpc('cb_presence_status');
+      if (error) throw pErr(error);
+      return (data && data[0]) || { role: null, unlocked: false, admin: false };
+    },
+    async unlock(password) {
+      const { data, error } = await sb.rpc('cb_presence_unlock', { p_password: password });
+      if (error) throw pErr(error);
+      return !!data;
+    },
+    async lock() {
+      const { error } = await sb.rpc('cb_presence_lock');
+      if (error) throw pErr(error);
+    },
+    async roster() {
+      const { data, error } = await sb.rpc('cb_presence_roster');
+      if (error) throw pErr(error);
+      return data || [];
+    },
+    // giorni annullati o extra tra due date 'AAAA-MM-GG'
+    async exceptions(from, to) {
+      const { data, error } = await sb.from('training_exceptions').select('day,kind,note').gte('day', from).lte('day', to);
+      if (error) throw pErr(error);
+      return data || [];
+    },
+    // assenze e correzioni visibili a chi chiede (le proprie, o tutte se la sezione è aperta)
+    async attendance(from, to, playerId) {
+      let q = sb.from('attendance').select('player_id,day,status,reason,source').gte('day', from).lte('day', to);
+      if (playerId) q = q.eq('player_id', playerId);
+      const { data, error } = await q;
+      if (error) throw pErr(error);
+      return data || [];
+    },
+    async report(playerId, day, reason) {
+      const { error } = await sb.from('attendance').upsert(
+        { player_id: playerId, day, status: 'assente', reason: reason || null, source: 'giocatore', updated_at: new Date().toISOString() },
+        { onConflict: 'player_id,day' });
+      if (error) throw pErr(error);
+    },
+    async clear(playerId, day) {
+      const { error } = await sb.from('attendance').delete().eq('player_id', playerId).eq('day', day);
+      if (error) throw pErr(error);
+    },
+    // solo responsabile/admin: status 'assente' | 'presente'
+    async set(playerId, day, status, reason) {
+      const { error } = await sb.from('attendance').upsert(
+        { player_id: playerId, day, status, reason: reason || null, source: 'responsabile', updated_at: new Date().toISOString() },
+        { onConflict: 'player_id,day' });
+      if (error) throw pErr(error);
+    },
+    // solo responsabile/admin: kind 'annullato' | 'extra' | null (torna normale)
+    async setDay(day, kind, note) {
+      const r = kind
+        ? await sb.from('training_exceptions').upsert({ day, kind, note: note || null, updated_at: new Date().toISOString() }, { onConflict: 'day' })
+        : await sb.from('training_exceptions').delete().eq('day', day);
+      if (r.error) throw pErr(r.error);
+    },
+    onChange(cb) {
+      presenceListeners.add(cb);
+      if (!presenceChannel && sb) {
+        const fire = () => presenceListeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+        presenceChannel = sb.channel('coachbuddy-presenze')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, fire)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'training_exceptions' }, fire)
+          .subscribe();
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fire(); });
+      }
+      return () => presenceListeners.delete(cb);
+    },
+  };
+  window.cbPresence = cbPresence;
+
   /* ---------------- punto d'ingresso usato dall'app ---------------- */
   window.claude = {
     use(name) {

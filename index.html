@@ -67,6 +67,8 @@ button,input,select,textarea{font:inherit;color:inherit}
    <a href="#allenamento" data-v="allenamento" class="co">Allenamento</a>
    <a href="#feedback" data-v="feedback" id="tab-fb">Il mio feedback</a>
    <a href="#storico" data-v="storico">Storico</a>
+   <a href="#assenza" data-v="assenza" id="tab-ass" hidden>Segnala un'assenza</a>
+   <a href="#presenze" data-v="presenze" id="tab-pres" hidden>Presenze</a>
    <a href="#squadra" data-v="squadra" class="co">Squadra</a>
   </nav>
  </div>
@@ -224,6 +226,7 @@ textarea{resize:vertical;line-height:1.45}
   <select id="d-src" aria-label="Fonte delle valutazioni"><option value="player">Autovalutazioni giocatori</option><option value="coach">Valutazioni del coach</option></select>
  </div>
  <div class="kpis" id="d-kpis"></div>
+ <div class="pres" id="d-pres" hidden></div>
  <div class="duo">
   <div><h2>Il campo, zona per zona</h2><div class="pitch" id="d-pitch"></div><p class="hint">Media dei voti 1–5 per zona. Rosso: da lavorare · giallo: nella media · verde: punto di forza.</p></div>
   <div><h2>Corpo, stecca e testa</h2><div id="d-meters"></div></div>
@@ -277,6 +280,7 @@ td.n{text-align:right;white-space:nowrap}
    <label id="r-numl">Numero di maglia<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
    <label id="r-rolel">Ruolo<select id="r-role"><option>In valutazione</option><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
   </div>
+  <div class="flags"><span class="ql">Ruoli facoltativi</span><label class="check"><input type="checkbox" id="r-abs"> Responsabile assenze</label><label class="check"><input type="checkbox" id="r-tre"> Tesoriere</label><p class="hint" id="r-flagh"></p></div>
   <div class="actions"><button class="btn primary" type="submit" id="r-save">Aggiungi alla squadra</button><button class="btn ghost" type="button" id="r-cancel" hidden>Annulla</button><p class="msg" id="r-msg" role="status"></p></div>
  </form>
  <div class="ai" id="r-code" hidden style="margin:0 0 26px;max-width:760px">
@@ -290,6 +294,68 @@ td.n{text-align:right;white-space:nowrap}
  <p class="hint" style="margin-bottom:10px">I coach della squadra: vedono i dati di tutti. Per aggiungerne uno, inseriscilo qui sopra come “Coach” e mandagli il suo codice.</p>
  <div class="chips" id="r-staff"></div>
  <div class="actions" style="margin-top:20px"><button class="btn ghost" type="button" id="r-demo" hidden>Elimina i dati di esempio</button><p class="msg" id="r-dmsg" role="status"></p></div>
+</section>
+
+<style>
+.cal{max-width:760px;margin-bottom:14px}
+.cal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.cal-h b{font:700 26px/1 "Barlow Condensed",sans-serif;text-transform:capitalize}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-w{font-size:13px;color:var(--soft);text-align:center;text-transform:capitalize;padding-bottom:2px}
+.cal-d{min-height:62px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:5px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer;text-align:left}
+.cal-d .n{font-weight:700}
+.cal-d .t{font-size:11.5px;line-height:1.15;color:var(--soft);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;max-width:100%}
+.cal-d.tr{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--bg))}
+.cal-d.tr .t{color:var(--red);font-weight:600}
+.cal-d.ann{background:var(--card)}.cal-d.ann .n{text-decoration:line-through;color:var(--soft)}
+.cal-d.past{opacity:.78}
+.cal-d.oggi{outline:3px solid var(--yellow);outline-offset:-2px}
+.cal-d.abs{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 16%,var(--bg))}.cal-d.abs .t{color:var(--orange)}
+.cal-d.pres .t{color:var(--green)}
+.cal-d[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+@media(max-width:520px){.cal-d{min-height:50px;padding:3px}.cal-d .t{font-size:9.5px}}
+.cal-l{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--soft);margin:0 0 18px}
+.cal-l i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);vertical-align:-2px;margin-right:5px}
+.pres{margin:0 0 28px;max-width:760px}
+.pres-k{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pres-k b{font:700 clamp(34px,6vw,48px)/1 "Barlow Condensed",sans-serif}
+.flags{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.flags .hint{flex-basis:100%}
+</style>
+<section class="view band" id="v-assenza" hidden>
+ <h1>Segnala un'assenza</h1>
+ <p class="lead">Tocca un giorno di allenamento per avvisare che non ci sarai. Puoi annullare la segnalazione fino al giorno stesso. Se non segnali nulla, risulti presente.</p>
+ <div class="cal" id="a-cal"></div>
+ <p class="cal-l"><span><i style="--c:var(--red)"></i>Allenamento</span><span><i style="--c:var(--orange)"></i>Assenza</span><span><i style="--c:var(--line)"></i>Nessun allenamento o annullato</span></p>
+ <div class="sheet" id="a-panel" hidden style="margin-bottom:26px">
+  <h3 id="a-day" style="margin:0"></h3>
+  <p id="a-state" class="hint"></p>
+  <label id="a-reasonl">Motivo (facoltativo)<input id="a-reason" maxlength="200" placeholder="Es. lavoro, febbre, trasferta"></label>
+  <div class="actions"><button class="btn primary" id="a-send" type="button">Segnala assenza</button><button class="btn ghost" id="a-undo" type="button">Annulla segnalazione</button><p class="msg" id="a-msg" role="status"></p></div>
+ </div>
+ <h2>Le tue prossime assenze</h2>
+ <div id="a-list"></div>
+</section>
+
+<section class="view band" id="v-presenze" hidden>
+ <h1>Presenze</h1>
+ <form class="sheet" id="p-gate" novalidate hidden>
+  <p style="margin:0">Sezione riservata a coach, responsabile assenze, tesoriere e admin. Inserisci la password della sezione: su questo telefono resta aperta per 30 giorni.</p>
+  <label>Password<input type="password" id="p-pw" autocomplete="off"></label>
+  <div class="actions"><button class="btn primary" type="submit" id="p-go">Apri la sezione</button><p class="msg" id="p-gmsg" role="status"></p></div>
+ </form>
+ <div id="p-body" hidden>
+  <div class="actions" style="margin-bottom:16px"><span class="hint" id="p-role"></span><button class="btn ghost" id="p-lock" type="button">Chiudi la sezione</button></div>
+  <div class="cal" id="p-cal"></div>
+  <p class="cal-l"><span><i style="--c:var(--red)"></i>Allenamento</span><span><i style="--c:var(--orange)"></i>Con assenze</span><span><i style="--c:var(--line)"></i>Nessun allenamento o annullato</span></p>
+  <div class="sheet" id="p-panel" hidden>
+   <h3 id="p-day" style="margin:0"></h3>
+   <p class="hint" id="p-sum"></p>
+   <div class="actions" id="p-dayact"></div>
+   <div class="scroll"><table class="stack" id="p-table"></table></div>
+   <p class="msg" id="p-msg" role="status"></p>
+  </div>
+ </div>
 </section>
 </main>
 
@@ -409,9 +475,9 @@ const errMsg=e=>e&&e.code==='nodb'?'Dati non raggiungibili: controlla la conness
 const setMsg=(el,t,k)=>{el.textContent=t;el.className='msg'+(k?' '+k:'')};
 
 /* ---------- role + routing ---------- */
-const VIEWS=['dashboard','allenamento','feedback','storico','squadra'],CO=['allenamento','squadra'];
+const VIEWS=['dashboard','allenamento','feedback','storico','squadra','assenza','presenze'],CO=['allenamento','squadra'];
 function setRole(r){if(r==='coach'&&!isCoach())r='player';if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('#fb-player').closest('label').hidden=r!=='coach';$('#d-player').hidden=r!=='coach';$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();route()}
-function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v)))v=role==='coach'?'dashboard':'feedback';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend()}
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v))||(v==='presenze'&&$('#tab-pres').hidden)||(v==='assenza'&&$('#tab-ass').hidden))v=role==='coach'?'dashboard':'feedback';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend()}
 $$('.role button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.role==='player'&&ckey){ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();refreshFB()}setRole(b.dataset.role)}));
 addEventListener('hashchange',route);
 
@@ -522,7 +588,7 @@ $('#se-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('
 /* ---------- dashboard ---------- */
 let trend=[];
 const inRange=s=>{const r=+$('#d-range').value;if(!r)return true;const c=new Date();c.setDate(c.getDate()-r);return pd(s.date)>=new Date(c.getFullYear(),c.getMonth(),c.getDate())};
-function renderDash(){
+function renderDash(){renderPresWidget();
  const pid=$('#d-player').value,src=$('#d-src').value;$('#d-src').hidden=role!=='coach';
  const S=st.sessions.filter(inRange).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const sid=new Set(S.map(s=>s.id));
  const F=st.feedback.filter(f=>sid.has(f.sessionId)&&f.author===src&&(!pid||f.playerId===pid));
@@ -592,12 +658,12 @@ $('#h-list').addEventListener('click',async e=>{const t=e.target.closest('button
   const id=t.dataset.delsess;t.disabled=true;try{for(const f of st.raw.filter(f=>f.sessionId===id))await write('feedback/'+f.id,null,'delete');await write('sessions/'+id,null,'delete');open.delete(id)}catch(er){note(errMsg(er))}}});
 
 /* ---------- roster ---------- */
-function renderRoster(){renderRosterTable();
+function renderRoster(){renderRosterTable();$('#r-abs').disabled=$('#r-tre').disabled=!pres.admin;$('#r-flagh').textContent=pres.admin?'Il responsabile assenze può segnare presenze e assenze; il tesoriere le può solo leggere. Entrambi entrano nella sezione Presenze con la sua password.':'Questi ruoli li assegna solo l\'admin dell\'app.';
  $('#r-demo').hidden=!(st.players.some(x=>x.demo)||st.sessions.some(x=>x.demo)||st.raw.some(x=>x.demo));renderStaff();loadAccess()}
 const accessPill=id=>{const a=access.get(id);return !a?'<span class="empty">—</span>':a.active?'<span class="pill" style="--c:var(--green)">Entrato</span>':a.pending?'<span class="pill" style="--c:var(--yellow);--fg:#15171c">Codice inviato</span>':'<span class="pill" style="--c:var(--line);--fg:var(--ink)">Nessun codice</span>'};
 function renderRosterTable(){const pp=playersSorted(),mine=myPid();
  $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Tipo</th><th>Ruolo</th><th>Accesso</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const co=!!p.staff,pl=plays(p),self=p.id===mine,a=access.get(p.id);const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);
-  return`<tr><td class="n" data-l="N.">${pl?esc(p.num??''):''}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?`<span class="pill" style="--c:var(--ink);--fg:var(--bg)">${KIND_L[kindOf(p)]}</span>`:'Giocatore'}</td><td data-l="Ruolo">${pl?esc(p.role):''}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${pl?g.length:''}</td><td data-l="Sentiment">${pl?`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`:''}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button>`}<button class="chip" type="button" data-editp="${esc(p.id)}">Modifica</button>${pl?`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`:''}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
+  return`<tr><td class="n" data-l="N.">${pl?esc(p.num??''):''}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}${p.absences?' <span class="pill" style="--c:var(--orange)">Resp. assenze</span>':''}${p.treasurer?' <span class="pill" style="--c:var(--blue)">Tesoriere</span>':''}</td><td data-l="Tipo">${co?`<span class="pill" style="--c:var(--ink);--fg:var(--bg)">${KIND_L[kindOf(p)]}</span>`:'Giocatore'}</td><td data-l="Ruolo">${pl?esc(p.role):''}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${pl?g.length:''}</td><td data-l="Sentiment">${pl?`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`:''}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button>`}<button class="chip" type="button" data-editp="${esc(p.id)}">Modifica</button>${pl?`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`:''}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
 let accessT=null;
 function loadAccess(){if(!isCoach()||!window.cbAuth||role!=='coach')return;clearTimeout(accessT);accessT=setTimeout(async()=>{try{const rows=await cbAuth.rosterStatus();access=new Map(rows.map(r=>[r.player_id,r]));renderRosterTable()}catch(e){}},250)}
 function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.plays?' · gioca':''}${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
@@ -613,9 +679,9 @@ const kindSync=()=>{const co=$('#r-kind').value==='coach';$('#r-numl').hidden=co
 $('#r-kind').addEventListener('change',kindSync);
 /* modifica di una persona già in squadra: si riusa lo stesso modulo */
 let rEdit=null;
-function resetRosterForm(){rEdit=null;$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';[...$('#r-kind').options].forEach(o=>o.disabled=false);$('#r-role').value='In valutazione';kindSync();
+function resetRosterForm(){rEdit=null;$('#r-abs').checked=false;$('#r-tre').checked=false;$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';[...$('#r-kind').options].forEach(o=>o.disabled=false);$('#r-role').value='In valutazione';kindSync();
  $('#r-ftitle').textContent='Aggiungi alla squadra';$('#r-save').textContent='Aggiungi alla squadra';$('#r-cancel').hidden=true}
-function startEdit(p){rEdit=p.id;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=kindOf(p);
+function startEdit(p){rEdit=p.id;$('#r-abs').checked=!!p.absences;$('#r-tre').checked=!!p.treasurer;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=kindOf(p);
  // un coach non può togliersi da solo i permessi da coach (può però scegliere se gioca)
  const self=p.id===myPid();[...$('#r-kind').options].forEach(o=>o.disabled=self&&o.value==='giocatore');
  const r=$('#r-role'),rv=plays(p)&&p.role&&p.role!=='Staff'?p.role:'In valutazione';if(![...r.options].some(o=>o.value===rv))r.insertAdjacentHTML('beforeend',`<option>${esc(rv)}</option>`);r.value=rv;kindSync();
@@ -627,6 +693,7 @@ $('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#
  const co=kind!=='giocatore',pl=kind!=='coach',num=$('#r-num').value;
  if(pl&&num!==''&&(!Number.isInteger(+num)||+num<0||+num>99))return setMsg(m,'Il numero di maglia va da 0 a 99.','err');
  const fields={name:n.slice(0,60),num:!pl||num===''?null:+num,role:pl?$('#r-role').value:'Staff',staff:co,plays:pl};
+ if(pres.admin){fields.absences=$('#r-abs').checked;fields.treasurer=$('#r-tre').checked}
  if(rEdit){const id=rEdit,old=st.players.find(x=>x.id===id),changed=old&&!!old.staff!==co;
   try{await write('players/'+id,fields,'update');resetRosterForm();setMsg(m,'Modifiche salvate'+(changed?(co?': ora è coach e vede i dati di tutti.':': ora è giocatore e vede solo i suoi dati.'):'.'),'ok')}catch(er){setMsg(m,errMsg(er),'err')}return}
  const id=db.collection('players').doc().id,doc=Object.assign(fields,{createdAt:Date.now()});
@@ -642,8 +709,121 @@ $('#r-table').addEventListener('click',async e=>{const t=e.target.closest('butto
 $('#r-demo').addEventListener('click',async()=>{const b=$('#r-demo'),m=$('#r-dmsg');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi? Restano solo i tuoi dati';return}
  b.disabled=true;setMsg(m,'Pulizia in corso…');try{for(const c of ['feedback','sessions','players'])for(const d of (c==='feedback'?st.raw:st[c]).filter(x=>x.demo))await write(c+'/'+d.id,null,'delete');setMsg(m,'Dati di esempio eliminati.','ok')}catch(er){setMsg(m,errMsg(er),'err')}finally{b.disabled=false;b.dataset.sure='';b.textContent='Elimina i dati di esempio'}});
 
+/* ---------- presenze: calendario, segnalazioni, sezione protetta, widget ---------- */
+const PDAYS=['lun','mar','mer','gio','ven','sab','dom'];
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const dLong=s=>pd(s).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+const startOf=ms=>ms?ds(new Date(Number(ms))):'2000-01-01';
+let pres={role:null,unlocked:false,admin:false},exc=new Map(),myAtt=new Map(),allAtt=new Map(),pRoster=[];
+let calA=today().slice(0,7),calP=today().slice(0,7),selA=null,selP=null;
+const RFROM=()=>addD(today(),-400),RTO=()=>addD(today(),400);
+// martedì e venerdì, salvo giorni annullati o extra
+function isTraining(s){const e=exc.get(s);if(e)return e.kind==='extra';const w=pd(s).getDay();return w===2||w===5}
+function trainingDays(a,b){const out=[];if(a<RFROM())a=RFROM();for(let s=a;s<=b;s=addD(s,1))if(isTraining(s))out.push(s);return out}
+async function loadPresence(){if(!window.cbPresence||!me())return;
+ try{pres=await cbPresence.status();const from=RFROM(),to=RTO();
+  const [ex,mine]=await Promise.all([cbPresence.exceptions(from,to),cbPresence.attendance(from,to,myPid())]);
+  exc=new Map(ex.map(e=>[e.day,e]));myAtt=new Map(mine.map(r=>[r.day,r]));
+  if(pres.role&&pres.unlocked){const [ro,all]=await Promise.all([cbPresence.roster(),cbPresence.attendance(from,to)]);pRoster=ro;allAtt=new Map(all.map(r=>[r.player_id+'|'+r.day,r]))}
+  else{pRoster=[];allAtt=new Map()}}
+ catch(e){console.error(e)}
+ presTabs();renderAssenza();renderPresenze();renderPresWidget();renderRoster()}
+let presT=null;const presReload=()=>{clearTimeout(presT);presT=setTimeout(loadPresence,300)};
+const ownDoc=()=>st.players.find(x=>x.id===myPid());
+function presTabs(){const o=ownDoc();$('#tab-ass').hidden=!me()||(o?!plays(o):isCoach());$('#tab-pres').hidden=!pres.role;
+ // le schede compaiono dopo aver letto i permessi: si riallinea la pagina aperta
+ const v=location.hash.slice(1);if(v==='assenza'||v==='presenze')route()}
+function calHTML(month,cellFn){const [y,m]=month.split('-').map(Number);const first=new Date(y,m-1,1),lead=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
+ let h=`<div class="cal-h"><button type="button" class="chip" data-mv="-1" aria-label="Mese precedente">‹ Prima</button><b>${first.toLocaleDateString('it-IT',{month:'long',year:'numeric'})}</b><button type="button" class="chip" data-mv="1" aria-label="Mese successivo">Dopo ›</button></div><div class="cal-g">`+PDAYS.map(d=>`<span class="cal-w">${d}</span>`).join('')+'<span></span>'.repeat(lead);
+ for(let i=1;i<=days;i++){const s=`${y}-${pad(m)}-${pad(i)}`,c=cellFn(s);h+=`<button type="button" class="cal-d ${c.cls}" data-day="${s}" aria-label="${esc(c.aria)}" aria-pressed="${!!c.sel}"><span class="n">${i}</span>${c.tag?`<span class="t">${esc(c.tag)}</span>`:''}</button>`}
+ return h+'</div>'}
+const shiftMonth=(mo,n)=>{const [y,m]=mo.split('-').map(Number),d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+function baseCell(s){const e=exc.get(s),tr=isTraining(s),t=today();
+ const tag=e&&e.kind==='annullato'?'Annullato':tr?(e&&e.kind==='extra'?'Extra':'Allenamento'):'';
+ return{cls:[tr?'tr':'',e&&e.kind==='annullato'?'ann':'',s<t?'past':'',s===t?'oggi':''].join(' '),tag,aria:dLong(s)+(tag?' · '+tag:'')}}
+
+/* segnala un'assenza (giocatore) */
+function renderAssenza(){if(!$('#a-cal'))return;const t=today(),o=ownDoc(),start=startOf(o&&o.createdAt);
+ $('#a-cal').innerHTML=calHTML(calA,s=>{const c=baseCell(s),r=myAtt.get(s);
+  if(r&&r.status==='assente'&&(isTraining(s)||r.source==='responsabile')){c.cls+=' abs';c.tag=s<t?'Assente':'Assenza segnalata'}
+  else if(isTraining(s)&&s<t&&s>=start){c.cls+=' pres';c.tag='Presente'}
+  c.sel=s===selA;c.aria+=c.tag&&!c.aria.includes(c.tag)?' · '+c.tag:'';return c});
+ const pnl=$('#a-panel');if(!selA){pnl.hidden=true}else{pnl.hidden=false;const r=myAtt.get(selA),tr=isTraining(selA),fut=selA>=t,abs=r&&r.status==='assente';
+  $('#a-day').textContent=dLong(selA);let state='',canSend=false,canUndo=false;
+  if(!tr)state=exc.get(selA)?'Allenamento annullato.':'Nessun allenamento in questo giorno.';
+  else if(!fut)state=abs?'Risultavi assente'+(r.reason?' ('+r.reason+')':'')+'.':selA<start?'Non eri ancora in squadra.':'Risultavi presente.';
+  else if(abs&&r.source==='giocatore'){state='Hai segnalato che non ci sarai'+(r.reason?': '+r.reason:'')+'.';canUndo=true}
+  else if(abs){state='Il responsabile ti ha segnato assente'+(r.reason?': '+r.reason:'')+'.'}
+  else{state='Allenamento in programma. Se non puoi esserci, segnalalo qui.';canSend=true}
+  $('#a-state').textContent=state;$('#a-reasonl').hidden=!canSend;$('#a-send').hidden=!canSend;$('#a-undo').hidden=!canUndo}
+ const up=[...myAtt.values()].filter(r=>r.day>=t&&r.status==='assente').sort((a,b)=>a.day.localeCompare(b.day));
+ $('#a-list').innerHTML=up.length?up.map(r=>`<div class="cm"><b>${esc(dLong(r.day))}</b>${r.reason?`<p>${esc(r.reason)}</p>`:''}</div>`).join(''):'<p class="empty">Nessuna assenza segnalata: per ora risulti presente a tutti gli allenamenti.</p>'}
+$('#a-cal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mv){calA=shiftMonth(calA,+b.dataset.mv);renderAssenza();return}
+ if(b.dataset.day){selA=b.dataset.day;$('#a-reason').value='';setMsg($('#a-msg'),'');renderAssenza();$('#a-panel').scrollIntoView({behavior:'smooth',block:'nearest'})}});
+$('#a-send').addEventListener('click',async()=>{const m=$('#a-msg'),b=$('#a-send'),day=selA,reason=$('#a-reason').value.trim().slice(0,200);if(!day)return;b.disabled=true;
+ try{await cbPresence.report(myPid(),day,reason);myAtt.set(day,{player_id:myPid(),day,status:'assente',reason,source:'giocatore'});renderAssenza();setMsg(m,'Assenza segnalata. Grazie per aver avvisato!','ok');presReload()}
+ catch(er){setMsg(m,'Non sono riuscito a salvarla: si può segnalare solo per oggi o per un allenamento futuro.','err')}finally{b.disabled=false}});
+$('#a-undo').addEventListener('click',async()=>{const m=$('#a-msg'),b=$('#a-undo'),day=selA;if(!day)return;b.disabled=true;
+ try{await cbPresence.clear(myPid(),day);myAtt.delete(day);renderAssenza();setMsg(m,'Segnalazione annullata: risulti di nuovo presente.','ok');presReload()}
+ catch(er){setMsg(m,'Non sono riuscito ad annullarla.','err')}finally{b.disabled=false}});
+
+/* sezione Presenze (coach, responsabile, tesoriere, admin) */
+const eligible=s=>pRoster.filter(p=>startOf(p.created_at)<=s);
+const attRow=(pid,s)=>allAtt.get(pid+'|'+s);
+const isAbs=(pid,s)=>{const r=attRow(pid,s);return !!(r&&r.status==='assente')};
+const presCanWrite=()=>pres.role==='write'&&pres.unlocked;
+function renderPresenze(){if(!$('#p-cal'))return;if(!pres.role){$('#p-gate').hidden=true;$('#p-body').hidden=true;return}
+ $('#p-gate').hidden=!!pres.unlocked;$('#p-body').hidden=!pres.unlocked;if(!pres.unlocked)return;
+ $('#p-role').textContent=presCanWrite()?'Puoi segnare presenze e assenze e cambiare il calendario.':'Sola lettura.';const t=today();
+ $('#p-cal').innerHTML=calHTML(calP,s=>{const c=baseCell(s);if(isTraining(s)){const el=eligible(s),a=el.filter(p=>isAbs(p.player_id,s)).length;
+   c.tag=s>t||!el.length?(a?a+(a===1?' assente':' assenti'):'Allenamento'):`${el.length-a}/${el.length} presenti`;if(a)c.cls+=' abs';if(c.tag!=='Allenamento')c.aria+=' · '+c.tag}
+  c.sel=s===selP;return c});
+ const pnl=$('#p-panel');if(!selP){pnl.hidden=true;return}pnl.hidden=false;
+ const s=selP,e=exc.get(s),tr=isTraining(s),w=pd(s).getDay(),base=w===2||w===5;$('#p-day').textContent=dLong(s);
+ let acts='';if(presCanWrite()){if(base&&!e)acts=`<button class="btn ghost" type="button" data-dk="annullato">Annulla questo allenamento</button>`;else if(base&&e&&e.kind==='annullato')acts=`<button class="btn" type="button" data-dk="">Ripristina l'allenamento</button>`;else if(!base&&!e)acts=`<button class="btn ghost" type="button" data-dk="extra">Aggiungi un allenamento extra</button>`;else if(e&&e.kind==='extra')acts=`<button class="btn ghost" type="button" data-dk="">Togli l'allenamento extra</button>`}
+ $('#p-dayact').innerHTML=acts;
+ if(!tr){$('#p-sum').textContent=e&&e.kind==='annullato'?'Allenamento annullato.':'Nessun allenamento in questo giorno.';$('#p-table').innerHTML='';return}
+ const el=eligible(s),abs=el.filter(p=>isAbs(p.player_id,s));
+ $('#p-sum').textContent=(s>t?'Allenamento in programma · ':'')+`Presenti ${el.length-abs.length} su ${el.length}`+(abs.length?` · assenti ${abs.length}`:'');
+ $('#p-table').innerHTML=el.length?`<thead><tr><th>Giocatore</th><th>Stato</th><th>Dettaglio</th>${presCanWrite()?'<th></th>':''}</tr></thead><tbody>${el.map(p=>{const r=attRow(p.player_id,s),a=!!(r&&r.status==='assente');
+  const det=a?(r.source==='giocatore'?'Segnalata dal giocatore':'Segnata dal responsabile')+(r.reason?': '+r.reason:''):'';
+  const nm=(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name;
+  return`<tr><td data-l="Giocatore"><b>${esc(nm)}</b></td><td data-l="Stato">${a?'<span class="pill" style="--c:var(--orange)">Assente</span>':'<span class="pill" style="--c:var(--green)">Presente</span>'}</td><td data-l="Dettaglio">${esc(det)}</td>${presCanWrite()?`<td><button class="chip" type="button" data-ps="${esc(p.player_id)}" data-st="${a?'presente':'assente'}">${a?'Segna presente':'Segna assente'}</button></td>`:''}</tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">Nessun giocatore in squadra in questa data.</td></tr></tbody>'}
+$('#p-cal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mv){calP=shiftMonth(calP,+b.dataset.mv);renderPresenze();return}
+ if(b.dataset.day){selP=b.dataset.day;setMsg($('#p-msg'),'');renderPresenze();$('#p-panel').scrollIntoView({behavior:'smooth',block:'nearest'})}});
+$('#p-dayact').addEventListener('click',async e=>{const b=e.target.closest('[data-dk]');if(!b||!selP)return;
+ if(b.dataset.dk==='annullato'&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi? Non conterà per le presenze';return}
+ b.disabled=true;try{await cbPresence.setDay(selP,b.dataset.dk||null);if(b.dataset.dk)exc.set(selP,{day:selP,kind:b.dataset.dk});else exc.delete(selP);renderPresenze();presReload()}
+ catch(er){setMsg($('#p-msg'),'Modifica non riuscita: riapri la sezione e riprova.','err')}finally{b.disabled=false}});
+$('#p-table').addEventListener('click',async e=>{const b=e.target.closest('[data-ps]');if(!b||!selP)return;const pid=b.dataset.ps,stt=b.dataset.st,day=selP;b.disabled=true;
+ try{if(stt==='assente'){await cbPresence.set(pid,day,'assente','');allAtt.set(pid+'|'+day,{player_id:pid,day,status:'assente',reason:'',source:'responsabile'})}
+  else{await cbPresence.clear(pid,day);allAtt.delete(pid+'|'+day)}renderPresenze();presReload()}
+ catch(er){setMsg($('#p-msg'),'Modifica non riuscita: riapri la sezione e riprova.','err')}finally{b.disabled=false}});
+$('#p-gate').addEventListener('submit',async e=>{e.preventDefault();const m=$('#p-gmsg'),b=$('#p-go'),pw=$('#p-pw').value;if(!pw)return setMsg(m,'Inserisci la password.','err');b.disabled=true;
+ try{const ok=await cbPresence.unlock(pw);$('#p-pw').value='';if(!ok)return setMsg(m,'Password errata.','err');setMsg(m,'');await loadPresence()}
+ catch(er){setMsg(m,er&&er.code==='54000'?'Troppi tentativi: riprova tra 15 minuti.':'Non riesco ad aprire la sezione: riprova.','err')}finally{b.disabled=false}});
+$('#p-lock').addEventListener('click',async()=>{try{await cbPresence.lock()}catch(e){}selP=null;await loadPresence()});
+
+/* widget presenze nella dashboard */
+function presStats(start,rowOf){const t=today(),r=+$('#d-range').value;let a=start;if(r){const f=addD(t,-r);if(f>a)a=f}
+ const days=trainingDays(a,t),absDays=days.filter(s=>{const x=rowOf(s);return x&&x.status==='assente'});return{T:days.length,A:absDays.length,abs:absDays}}
+function renderPresWidget(){const box=$('#d-pres');if(!box)return;const per=$('#d-range').selectedOptions[0].textContent.toLowerCase();
+ const card=(title,P,T,A,extra)=>{const pct=T?Math.round(P/T*100):null;return`<h2>${esc(title)}</h2><div class="pres-k"><b>${T?P+'/'+T:'—'}</b><span>presenze agli allenamenti · ${esc(per)}</span></div><div class="track"><span style="--c:var(--green);width:${pct??0}%"></span></div><p class="hint" style="margin-top:8px">${T?pct+'% di presenza · '+A+(A===1?' assenza':' assenze'):'Nessun allenamento nel periodo.'}</p>${extra||''}`};
+ if(!me()){box.hidden=true;return}
+ if(role!=='coach'){const o=ownDoc();if(!o||!plays(o)){box.hidden=true;return}
+  const x=presStats(startOf(o.createdAt),s=>myAtt.get(s));const list=x.abs.slice(-6).reverse();
+  box.innerHTML=card('Le mie presenze',x.T-x.A,x.T,x.A,list.length?`<div>${list.map(s=>{const r=myAtt.get(s);return`<div class="cm"><b>${esc(dLong(s))}</b>${r.reason?' · '+esc(r.reason):''}</div>`}).join('')}</div>`:'');box.hidden=false;return}
+ if(!pres.role){box.hidden=true;return}
+ if(!pres.unlocked){box.innerHTML='<h2>Presenze</h2><p class="hint">Per vedere le presenze della squadra apri la sezione <a href="#presenze">Presenze</a> con la sua password.</p>';box.hidden=false;return}
+ const pid=$('#d-player').value;
+ if(pid){const p=pRoster.find(x=>x.player_id===pid);if(!p){box.hidden=true;return}const x=presStats(startOf(p.created_at),s=>attRow(pid,s));box.innerHTML=card('Presenze di '+p.name,x.T-x.A,x.T,x.A);box.hidden=false;return}
+ let T=0,A=0;const low=[];pRoster.forEach(p=>{const x=presStats(startOf(p.created_at),s=>attRow(p.player_id,s));T+=x.T;A+=x.A;if(x.T)low.push([p.name,(x.T-x.A)/x.T,x.A])});
+ low.sort((a,b)=>a[1]-b[1]);const worst=low.filter(x=>x[2]>0).slice(0,5);
+ box.innerHTML=card('Presenze della squadra',T-A,T,A,worst.length?`<h3 style="margin-top:14px">Più assenze nel periodo</h3>${worst.map(x=>`<div class="prow"><span>${esc(x[0])}</span><div class="track"><span style="--c:var(--green);width:${Math.round(x[1]*100)}%"></span></div><b>${Math.round(x[1]*100)}% · ${x[2]} ass.</b></div>`).join('')}`:'');box.hidden=false}
+
 /* ---------- boot ---------- */
-function renderAll(){syncSelects();renderDash();renderHist();renderRoster()}
+function renderAll(){syncSelects();renderDash();renderHist();renderRoster();presTabs();renderAssenza()}
 /* ---------- ingresso con il codice personale ---------- */
 let entryDone=null;
 function entryMode(setup){$('#entry').dataset.mode=setup?'setup':'code';
@@ -666,7 +846,8 @@ async function enter(){
  try{if(await cbAuth.me())return true}catch(e){showEntry('Non riesco a collegarmi: controlla la connessione e ricarica la pagina.',true);return false}
  let setup=false;try{setup=await cbAuth.setupNeeded()}catch(e){}
  return new Promise(res=>{entryDone=res;showEntry('',false,setup)})}
-function applyMe(){const m=me();$('#role-switch').hidden=!m.coach;$('#brand-sub').textContent='Lacrosse Milano Baggataway · '+m.name;setRole(m.coach&&role==='coach'?'coach':'player')}
+function applyMe(){const m=me();$('#role-switch').hidden=!m.coach;$('#brand-sub').textContent='Lacrosse Milano Baggataway · '+m.name;setRole(m.coach&&role==='coach'?'coach':'player');
+ loadPresence();if(window.cbPresence)cbPresence.onChange(presReload)}
 
 newSession();setRole('player');renderAll();
 (async()=>{
