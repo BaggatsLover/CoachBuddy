@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="i18n.js?v=2026-12-17-lingua"></script>
 <title>The Coach Buddy</title>
 <meta name="description" content="App di squadra per il lacrosse: il coach registra gli esercizi di ogni allenamento e i giocatori lasciano a fine sessione un questionario rapido o un commento.">
 <meta name="theme-color" content="#263370">
@@ -37,10 +38,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff}
 .top .in{max-width:1240px;margin:0 auto;padding:10px max(5vw,16px) 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;flex:1 1 0;min-width:0}.brand>div{min-width:0}
 .brand .logo{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;padding:3px;box-shadow:0 0 0 2px var(--lilac)}
 .brand b{font:700 25px/1 "Barlow Condensed",sans-serif;display:block}
-.brand small{font-size:13px;opacity:.9}
+.brand small{font-size:13px;opacity:.9;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .role{display:flex;background:rgba(0,0,0,.22);border-radius:999px;padding:3px}
 .role button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:999px;min-height:38px;cursor:pointer;font-weight:600}
 .role button[aria-pressed=true]{background:#fff;color:#263370}
@@ -48,6 +49,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs a{flex:none;color:#fff;text-decoration:none;padding:12px 14px;font-weight:600;border-bottom:4px solid transparent;opacity:.85}
 .tabs a[aria-current=page]{border-color:var(--yellow);opacity:1}
 .note{background:var(--yellow);color:#15171c;padding:8px max(5vw,16px);font-size:15px}
+.tools{display:flex;align-items:center;gap:8px}
+.top .lang{width:auto;min-height:40px;padding:4px 30px 4px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.7);color:#fff;font-weight:700;letter-spacing:.04em;cursor:pointer;appearance:none;-webkit-appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+.top .lang option{color:#15171c;background:#fff}
+.ico{width:40px;height:40px;flex:none;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:none;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.ico[aria-pressed=true]{background:#fff;color:#263370}.ico[aria-pressed=true] path{fill:currentColor}
 .out{border:1.5px solid rgba(255,255,255,.7);background:none;color:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-weight:600;cursor:pointer}
 .gate{position:fixed;inset:0;z-index:10;background:rgba(10,12,16,.6);display:grid;place-items:center;padding:16px}
 .gate form{background:var(--bg);color:var(--ink);border-radius:18px;padding:24px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -58,6 +64,10 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="brand">
    <img class="logo" src="img/logo-testa.png" width="44" height="44" alt="">
    <div><b>The Coach Buddy</b><small id="brand-sub">Lacrosse Milano Baggataway</small></div>
+  </div>
+  <div class="tools">
+   <select id="lang" class="lang" aria-label="Lingua"><option value="it">IT</option><option value="en">EN</option></select>
+   <button type="button" id="theme" class="ico" aria-label="Tema scuro" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
   </div>
   <div class="role" id="role-switch" role="group" aria-label="Chi sta usando l'app" hidden>
    <button type="button" data-role="player" aria-pressed="true">Giocatore</button>
@@ -243,7 +253,7 @@ textarea{resize:vertical;line-height:1.45}
  <div class="duo">
   <div><h2>Cosa dicono i commenti</h2><div class="chips" id="d-themes"></div>
    <div class="actions" style="margin-top:16px"><button class="btn" type="button" id="d-ai">Genera sintesi per lo staff</button><p class="msg" id="d-aimsg" role="status"></p></div>
-   <div class="ai" id="d-aiout" hidden></div>
+   <div class="ai" id="d-aiout" hidden translate="no"></div>
    <h3 style="margin-top:24px">Ultimi commenti</h3><div id="d-comments"></div>
   </div>
   <div><h2>Segnalazioni fisiche</h2><p class="hint" style="margin-bottom:10px">Commenti che citano dolori, fastidi o infortuni.</p><div id="d-alerts"></div></div>
@@ -280,7 +290,7 @@ td.n{text-align:right;white-space:nowrap}
    <label>Nome<input id="r-name" autocomplete="off" placeholder="Nome e cognome"></label>
    <label>Tipo<select id="r-kind" required><option value="">Scegli…</option><option value="giocatore">Giocatore</option><option value="coach-giocatore">Coach e giocatore</option><option value="coach">Solo coach</option></select></label>
    <label id="r-numl">Numero di maglia<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
-   <label id="r-rolel">Ruolo<select id="r-role"><option>In valutazione</option><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
+   <label id="r-rolel">Ruolo<select id="r-role"><option value="In valutazione">In valutazione</option><option value="Attacco">Attacco</option><option value="Centrocampo">Centrocampo</option><option value="Difesa">Difesa</option><option value="Portiere">Portiere</option></select></label>
   </div>
   <div class="flags"><span class="ql">Ruoli facoltativi</span><label class="check"><input type="checkbox" id="r-abs"> Responsabile assenze</label><label class="check"><input type="checkbox" id="r-tre"> Tesoriere</label><p class="hint" id="r-flagh"></p></div>
   <div class="actions"><button class="btn primary" type="submit" id="r-save">Aggiungi alla squadra</button><button class="btn ghost" type="button" id="r-cancel" hidden>Annulla</button><p class="msg" id="r-msg" role="status"></p></div>
@@ -381,6 +391,7 @@ td.n{text-align:right;white-space:nowrap}
 <script src="backend.js?v=2026-12-17-multe"></script>
 <script>
 {
+const LOC=window.cbI18n?cbI18n.locale:'it-IT',EN=LOC!=='it-IT';
 const PH=[{k:'riscaldamento',l:'Riscaldamento fisico',c:'var(--yellow)'},{k:'atletica',l:'Parte atletica',c:'var(--orange)'},{k:'stecca',l:'Riscaldamento con stecca',c:'#8a8f98'},{k:'attacco',l:'Attacco',c:'var(--red)'},{k:'difesa',l:'Difesa',c:'var(--blue)'},{k:'centrocampo',l:'Centrocampo',c:'var(--green)'},{k:'partitella',l:'Partitella',c:'var(--ink)'}];
 const PHM=Object.fromEntries(PH.map(p=>[p.k,p]));
 const AR=[{k:'attacco',l:'Attacco'},{k:'difesa',l:'Difesa'},{k:'centrocampo',l:'Centrocampo'},{k:'atletica',l:'Condizione atletica'},{k:'skills',l:'Skills (stecca)'}];
@@ -391,9 +402,9 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const pd=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return new Date(y||2000,(m||1)-1,d||1)};
-const dShort=s=>pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short'});
-const dDay=s=>pd(s).toLocaleDateString('it-IT',{weekday:'short'});
-const f1=v=>v==null?'—':v.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const dShort=s=>pd(s).toLocaleDateString(LOC,{day:'numeric',month:'short'});
+const dDay=s=>pd(s).toLocaleDateString(LOC,{weekday:'short'});
+const f1=v=>v==null?'—':v.toLocaleString(LOC,{minimumFractionDigits:1,maximumFractionDigits:1});
 const fs=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v*100));
 const avg=a=>{a=a.filter(v=>typeof v==='number'&&isFinite(v));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 const rc=v=>v==null?['var(--line)','var(--soft)']:v<2?['var(--red)','#fff']:v<2.75?['var(--orange)','#fff']:v<3.5?['var(--yellow)','#15171c']:v<4.25?['#7cb66a','#15171c']:['var(--green)','#fff'];
@@ -633,8 +644,8 @@ function renderDash(){renderPresWidget();
  const cm=F.filter(f=>f.comment).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,8);
  $('#d-comments').innerHTML=cm.length?cm.map(cmt).join(''):'<p class="empty">Nessun commento in questo periodo.</p>';
  const al=F.filter(f=>f.ai&&f.ai.alert).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6);
- $('#d-alerts').innerHTML=al.length?al.map(f=>`<div class="alert"><b>${esc(pName(f.playerId))}</b> · ${esc(dShort((sById(f.sessionId)||{}).date))}<p style="margin:4px 0 0">${esc(f.comment)}</p></div>`).join(''):'<p class="empty">Nessuna segnalazione. Ottimo.</p>'}
-function cmt(f){const c=sc(sentOf(f));const s=sById(f.sessionId)||{};return`<div class="cm"><div class="who"><b style="color:var(--ink)">${esc(pName(f.playerId))}</b><span>${esc(dShort(s.date))}</span><span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(sentOf(f))}</span>${f.author==='coach'?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">coach</span>':''}</div><p>${esc(f.comment)}</p></div>`}
+ $('#d-alerts').innerHTML=al.length?al.map(f=>`<div class="alert"><b>${esc(pName(f.playerId))}</b> · ${esc(dShort((sById(f.sessionId)||{}).date))}<p style="margin:4px 0 0" translate="no">${esc(f.comment)}</p></div>`).join(''):'<p class="empty">Nessuna segnalazione. Ottimo.</p>'}
+function cmt(f){const c=sc(sentOf(f));const s=sById(f.sessionId)||{};return`<div class="cm"><div class="who"><b style="color:var(--ink)">${esc(pName(f.playerId))}</b><span>${esc(dShort(s.date))}</span><span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(sentOf(f))}</span>${f.author==='coach'?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">coach</span>':''}</div><p translate="no">${esc(f.comment)}</p></div>`}
 function pitch(A){const z=[['difesa','Difesa',20],['centrocampo','Centrocampo',220],['attacco','Attacco',420]];
  return `<svg viewBox="0 0 640 330" role="img" aria-label="Campo da lacrosse con voto medio per zona: ${z.map(q=>q[1]+' '+f1(A[q[0]].v)).join(', ')}"><defs><pattern id="mow" width="40" height="330" patternUnits="userSpaceOnUse"><rect width="20" height="330" fill="var(--ink)" opacity=".035"/></pattern></defs>
  <rect x="8" y="14" width="624" height="304" rx="14" fill="var(--field)"/><rect x="8" y="14" width="624" height="304" rx="14" fill="url(#mow)"/>
@@ -655,7 +666,7 @@ $('#d-ai').addEventListener('click',async()=>{const m=$('#d-aimsg'),o=$('#d-aiou
  if(!F.length)return setMsg(m,'Servono almeno alcuni feedback.','err');
  const data=S.map(s=>{const g=F.filter(f=>f.sessionId===s.id);return`ALLENAMENTO ${s.date} "${s.title}": ${(s.drills||[]).map(d=>PHM[d.phase].l+' – '+d.name+(d.minutes?' ('+d.minutes+'′)':'')).join('; ')}\n`+g.map(f=>`- ${f.author==='coach'?'[coach su] ':''}${pName(f.playerId)}: voti ${RK.filter(k=>f.r&&f.r[k]).map(k=>k+' '+f.r[k]).join(', ')}${f.comment?' | "'+f.comment.slice(0,300)+'"':''}`).join('\n')}).join('\n\n');
  const b=$('#d-ai');b.disabled=true;setMsg(m,'Sto scrivendo la sintesi…');o.hidden=false;o.textContent='';
- try{const r=await sample(`Sei l'assistente dello staff tecnico della squadra di lacrosse Lacrosse Milano Baggataway. Voti da 1 a 5 (difficoltà: 3 = giusta, 5 = troppo difficile). Scrivi in italiano una sintesi per gli allenatori${pid?' sul giocatore '+pName(pid):' sulla squadra'}: 5-7 punti brevi, uno per riga, che iniziano con "• ": cosa funziona, cosa non è stato capito, difficoltà degli esercizi, condizione atletica e skills, eventuali segnali fisici da girare alla fisioterapista, 2 suggerimenti concreti per i prossimi allenamenti. Testo semplice, niente markdown.\n\nDATI:\n${data.slice(0,24000)}`,{onText:({text})=>{o.textContent=text}});o.textContent=r.text;setMsg(m,'')}
+ try{const r=await sample(`Sei l'assistente dello staff tecnico della squadra di lacrosse Lacrosse Milano Baggataway. Voti da 1 a 5 (difficoltà: 3 = giusta, 5 = troppo difficile). Scrivi in ${EN?'inglese':'italiano'} una sintesi per gli allenatori${pid?' sul giocatore '+pName(pid):' sulla squadra'}: 5-7 punti brevi, uno per riga, che iniziano con "• ": cosa funziona, cosa non è stato capito, difficoltà degli esercizi, condizione atletica e skills, eventuali segnali fisici da girare alla fisioterapista, 2 suggerimenti concreti per i prossimi allenamenti. Testo semplice, niente markdown.\n\nDATI:\n${data.slice(0,24000)}`,{onText:({text})=>{o.textContent=text}});o.textContent=r.text;setMsg(m,'')}
  catch(e){setMsg(m,e&&e.code==='rate_limited'?'Troppe richieste, riprova tra poco.':'Sintesi non riuscita, riprova.','err');if(!o.textContent)o.hidden=true}finally{b.disabled=false}});
 
 /* ---------- history ---------- */
@@ -687,7 +698,7 @@ function loadAccess(){if(!isCoach()||!window.cbAuth||role!=='coach')return;clear
 function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.plays?' · gioca':''}${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
 /* codice personale appena creato: si mostra una volta sola */
 let codeMsg='';
-function showCode(p,code){codeMsg=`Ciao ${p.name}! Questo è il tuo codice personale per The Coach Buddy: ${code}\nApri ${location.origin+location.pathname} e inseriscilo. Funziona una volta sola: non girarlo a nessuno.`;
+function showCode(p,code){codeMsg=EN?`Hi ${p.name}! This is your personal code for The Coach Buddy: ${code}\nOpen ${location.origin+location.pathname} and enter it. It works only once: don't share it with anyone.`:`Ciao ${p.name}! Questo è il tuo codice personale per The Coach Buddy: ${code}\nApri ${location.origin+location.pathname} e inseriscilo. Funziona una volta sola: non girarlo a nessuno.`;
  $('#r-code-who').textContent='Codice personale di '+p.name+' ('+KIND_L[kindOf(p)].toLowerCase()+')';$('#r-code-val').textContent=code;setMsg($('#r-code-msg'),'');$('#r-code').hidden=false;$('#r-code').scrollIntoView({behavior:'smooth',block:'center'})}
 async function makeCode(p){const code=await cbAuth.createInvite(p.id);showCode(p,code);loadAccess()}
 $('#r-code-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codeMsg);setMsg($('#r-code-msg'),'Messaggio copiato: incollalo su WhatsApp.','ok')}catch(e){setMsg($('#r-code-msg'),'Copia non riuscita: scrivi il codice a mano.','err')}});
@@ -702,7 +713,7 @@ function resetRosterForm(){rEdit=null;$('#r-abs').checked=false;$('#r-tre').chec
 function startEdit(p){rEdit=p.id;$('#r-abs').checked=!!p.absences;$('#r-tre').checked=!!p.treasurer;$('#r-name').value=p.name||'';$('#r-num').value=p.num??'';$('#r-kind').value=kindOf(p);
  // un coach non può togliersi da solo i permessi da coach (può però scegliere se gioca)
  const self=p.id===myPid();[...$('#r-kind').options].forEach(o=>o.disabled=self&&o.value==='giocatore');
- const r=$('#r-role'),rv=plays(p)&&p.role&&p.role!=='Staff'?p.role:'In valutazione';if(![...r.options].some(o=>o.value===rv))r.insertAdjacentHTML('beforeend',`<option>${esc(rv)}</option>`);r.value=rv;kindSync();
+ const r=$('#r-role'),rv=plays(p)&&p.role&&p.role!=='Staff'?p.role:'In valutazione';if(![...r.options].some(o=>o.value===rv))r.insertAdjacentHTML('beforeend',`<option value="${esc(rv)}">${esc(rv)}</option>`);r.value=rv;kindSync();
  $('#r-ftitle').textContent='Modifica: '+(p.name||'');$('#r-save').textContent='Salva modifiche';$('#r-cancel').hidden=false;setMsg($('#r-msg'),'');
  $('#r-form').scrollIntoView({behavior:'smooth',block:'start'});$('#r-name').focus()}
 $('#r-cancel').addEventListener('click',()=>{resetRosterForm();setMsg($('#r-msg'),'')});
@@ -728,10 +739,10 @@ $('#r-demo').addEventListener('click',async()=>{const b=$('#r-demo'),m=$('#r-dms
  b.disabled=true;setMsg(m,'Pulizia in corso…');try{for(const c of ['feedback','sessions','players'])for(const d of (c==='feedback'?st.raw:st[c]).filter(x=>x.demo))await write(c+'/'+d.id,null,'delete');setMsg(m,'Dati di esempio eliminati.','ok')}catch(er){setMsg(m,errMsg(er),'err')}finally{b.disabled=false;b.dataset.sure='';b.textContent='Elimina i dati di esempio'}});
 
 /* ---------- presenze: calendario, segnalazioni, sezione protetta, widget ---------- */
-const PDAYS=['lun','mar','mer','gio','ven','sab','dom'];
+const PDAYS=EN?['mon','tue','wed','thu','fri','sat','sun']:['lun','mar','mer','gio','ven','sab','dom'];
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
-const dLong=s=>pd(s).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+const dLong=s=>pd(s).toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
 const startOf=ms=>ms?ds(new Date(Number(ms))):'2000-01-01';
 let pres={role:null,unlocked:false,admin:false},exc=new Map(),myAtt=new Map(),allAtt=new Map(),pRoster=[];
 let calA=today().slice(0,7),calP=today().slice(0,7),selA=null,selP=null;
@@ -756,7 +767,7 @@ function presTabs(){const o=ownDoc();$('#tab-ass').hidden=!me()||role!=='player'
  // le schede compaiono dopo aver letto i permessi: si riallinea la pagina aperta
  const v=location.hash.slice(1);if(v==='assenza'||role==='presenze')route()}
 function calHTML(month,cellFn){const [y,m]=month.split('-').map(Number);const first=new Date(y,m-1,1),lead=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
- let h=`<div class="cal-h"><button type="button" class="chip" data-mv="-1" aria-label="Mese precedente">‹ Prima</button><b>${first.toLocaleDateString('it-IT',{month:'long',year:'numeric'})}</b><button type="button" class="chip" data-mv="1" aria-label="Mese successivo">Dopo ›</button></div><div class="cal-g">`+PDAYS.map(d=>`<span class="cal-w">${d}</span>`).join('')+'<span></span>'.repeat(lead);
+ let h=`<div class="cal-h"><button type="button" class="chip" data-mv="-1" aria-label="Mese precedente">‹ Prima</button><b>${first.toLocaleDateString(LOC,{month:'long',year:'numeric'})}</b><button type="button" class="chip" data-mv="1" aria-label="Mese successivo">Dopo ›</button></div><div class="cal-g">`+PDAYS.map(d=>`<span class="cal-w">${d}</span>`).join('')+'<span></span>'.repeat(lead);
  for(let i=1;i<=days;i++){const s=`${y}-${pad(m)}-${pad(i)}`,c=cellFn(s);h+=`<button type="button" class="cal-d ${c.cls}" data-day="${s}" aria-label="${esc(c.aria)}" aria-pressed="${!!c.sel}"><span class="n">${i}</span>${c.tag?`<span class="t">${esc(c.tag)}</span>`:''}</button>`}
  return h+'</div>'}
 const shiftMonth=(mo,n)=>{const [y,m]=mo.split('-').map(Number),d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
@@ -780,7 +791,7 @@ function renderAssenza(){if(!$('#a-cal'))return;const t=today();
   else{state='Allenamento in programma. Se non puoi esserci, segnalalo qui.';canSend=true}
   $('#a-state').textContent=state;$('#a-reasonl').hidden=!canSend;$('#a-send').hidden=!canSend;$('#a-undo').hidden=!canUndo}
  const up=[...myAtt.values()].filter(r=>r.day>=t&&r.status==='assente').sort((a,b)=>a.day.localeCompare(b.day));
- $('#a-list').innerHTML=up.length?up.map(r=>`<div class="cm"><b>${esc(dLong(r.day))}</b>${r.reason?`<p>${esc(r.reason)}</p>`:''}</div>`).join(''):'<p class="empty">Nessuna assenza segnalata: per ora risulti presente a tutti gli allenamenti.</p>'}
+ $('#a-list').innerHTML=up.length?up.map(r=>`<div class="cm"><b>${esc(dLong(r.day))}</b>${r.reason?`<p translate="no">${esc(r.reason)}</p>`:''}</div>`).join(''):'<p class="empty">Nessuna assenza segnalata: per ora risulti presente a tutti gli allenamenti.</p>'}
 $('#a-cal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mv){calA=shiftMonth(calA,+b.dataset.mv);renderAssenza();return}
  if(b.dataset.day){selA=b.dataset.day;$('#a-reason').value='';setMsg($('#a-msg'),'');renderAssenza();$('#a-panel').scrollIntoView({behavior:'smooth',block:'nearest'})}});
 $('#a-send').addEventListener('click',async()=>{const m=$('#a-msg'),b=$('#a-send'),day=selA,reason=$('#a-reason').value.trim().slice(0,200);if(!day)return;b.disabled=true;
@@ -845,8 +856,8 @@ function renderPresWidget(){const box=$('#d-pres');if(!box)return;const per=$('#
  box.innerHTML=card('Presenze della squadra',T-A,T,A,worst.length?`<h3 style="margin-top:14px">Più assenze nel periodo</h3>${worst.map(x=>`<div class="prow"><span>${esc(x[0])}</span><div class="track"><span style="--c:var(--green);width:${Math.round(x[1]*100)}%"></span></div><b>${Math.round(x[1]*100)}% · ${x[2]} ass.</b></div>`).join('')}`:'');box.hidden=false}
 
 /* ---------- multe e regolamento ---------- */
-let fines=[],finesRole=null,fineFor=null,rulesLang='it';
-const eur=v=>Number(v||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+let fines=[],finesRole=null,fineFor=null,rulesLang=EN?'en':'it';
+const eur=v=>Number(v||0).toLocaleString(LOC,{style:'currency',currency:'EUR'});
 const fShow=()=>!!finesRole&&pres.unlocked;
 const fCanWrite=()=>finesRole==='write'&&pres.unlocked;
 const myFines=()=>fines.filter(f=>f.player_id===myPid());
@@ -868,7 +879,7 @@ $('#p-table').addEventListener('click',async e=>{const b=e.target.closest('butto
 function renderFinesHist(){const box=$('#f-hist');if(!box)return;if(!fShow()){box.hidden=true;return}box.hidden=false;
  const tot=fines.reduce((a,f)=>a+f.amount,0),paid=fines.filter(f=>f.paid).reduce((a,f)=>a+f.amount,0);
  $('#f-hsum').textContent=fines.length?`${fines.length} ${fines.length===1?'multa':'multe'} · totale ${eur(tot)} · pagato ${eur(paid)} · da pagare ${eur(tot-paid)}`+(fCanWrite()?'':' · sola lettura'):'Nessuna multa registrata.';
- $('#f-htable').innerHTML=fines.length?`<thead><tr><th>Data</th><th>Giocatore</th><th>Importo</th><th>Causale</th><th>Stato</th>${fCanWrite()?'<th></th>':''}</tr></thead><tbody>${fines.map(f=>`<tr><td data-l="Data">${esc(dShort(f.day))}</td><td data-l="Giocatore"><b>${esc(rosterName(f.player_id))}</b></td><td class="n" data-l="Importo">${eur(f.amount)}</td><td data-l="Causale">${esc(f.reason||'')}</td><td data-l="Stato">${finePill(f)}${f.paid&&f.paid_at?` <span class="hint">il ${esc(new Date(f.paid_at).toLocaleDateString('it-IT',{day:'numeric',month:'short'}))}</span>`:''}</td>${fCanWrite()?`<td><div class="actions"><button class="chip" type="button" data-fdel="${esc(f.id)}">Elimina</button>${f.paid?`<button class="chip" type="button" data-funpay="${esc(f.id)}">Da pagare</button>`:''}</div></td>`:''}</tr>`).join('')}</tbody>`:''}
+ $('#f-htable').innerHTML=fines.length?`<thead><tr><th>Data</th><th>Giocatore</th><th>Importo</th><th>Causale</th><th>Stato</th>${fCanWrite()?'<th></th>':''}</tr></thead><tbody>${fines.map(f=>`<tr><td data-l="Data">${esc(dShort(f.day))}</td><td data-l="Giocatore"><b>${esc(rosterName(f.player_id))}</b></td><td class="n" data-l="Importo">${eur(f.amount)}</td><td data-l="Causale">${esc(f.reason||'')}</td><td data-l="Stato">${finePill(f)}${f.paid&&f.paid_at?` <span class="hint">il ${esc(new Date(f.paid_at).toLocaleDateString(LOC,{day:'numeric',month:'short'}))}</span>`:''}</td>${fCanWrite()?`<td><div class="actions"><button class="chip" type="button" data-fdel="${esc(f.id)}">Elimina</button>${f.paid?`<button class="chip" type="button" data-funpay="${esc(f.id)}">Da pagare</button>`:''}</div></td>`:''}</tr>`).join('')}</tbody>`:''}
 $('#f-htable').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const m=$('#f-hmsg');
  if(b.dataset.fdel){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi?';return}b.disabled=true;try{await cbFines.remove(b.dataset.fdel);await loadPresence()}catch(er){setMsg(m,'Non sono riuscito a eliminarla.','err')}return}
  if(b.dataset.funpay){b.disabled=true;try{await cbFines.setPaid(b.dataset.funpay,false);await loadPresence()}catch(er){setMsg(m,'Modifica non riuscita.','err')}}});
