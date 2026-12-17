@@ -55,9 +55,9 @@ button,input,select,textarea{font:inherit;color:inherit}
  <div class="in">
   <div class="brand">
    <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M11 30 26 9" stroke="#15171c" stroke-width="3" stroke-linecap="round"/><path d="M24 7c4-2 9 1 8 6-1 3-4 4-7 3" fill="none" stroke="#15171c" stroke-width="2.5"/><circle cx="27" cy="27" r="5" fill="#f4c20d"/></svg>
-   <div><b>The Coach Buddy</b><small>Lacrosse Milano Baggataway</small></div>
+   <div><b>The Coach Buddy</b><small id="brand-sub">Lacrosse Milano Baggataway</small></div>
   </div>
-  <div class="role" role="group" aria-label="Chi sta usando l'app">
+  <div class="role" id="role-switch" role="group" aria-label="Chi sta usando l'app" hidden>
    <button type="button" data-role="player" aria-pressed="true">Giocatore</button>
    <button type="button" data-role="coach" aria-pressed="false">Coach</button>
   </div>
@@ -82,6 +82,14 @@ button,input,select,textarea{font:inherit;color:inherit}
  <label class="check"><input type="checkbox" id="g-rem"> Ricorda su questo telefono</label>
  <div class="actions"><button class="btn primary" type="submit" id="g-go">Entra</button><button class="btn ghost" type="button" id="g-x">Annulla</button></div>
  <p class="msg" id="g-msg" role="status"></p>
+</form></div>
+<div class="gate" id="entry" hidden><form id="e-form" novalidate aria-labelledby="e-title">
+ <h2 id="e-title">Entra in Coach Buddy</h2>
+ <p class="hint" id="e-lead">Inserisci il codice personale che ti ha mandato il coach. Serve una volta sola su questo telefono.</p>
+ <label id="e-codel">Codice personale<input id="e-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-1234"></label>
+ <label id="e-namel" hidden>Il tuo nome e cognome<input id="e-name" autocomplete="name"></label>
+ <div class="actions"><button class="btn primary" type="submit" id="e-go">Entra</button><button class="btn ghost" type="button" id="e-switch" hidden>Ho un codice</button></div>
+ <p class="msg" id="e-msg" role="status"></p>
 </form></div>
 
 <style>
@@ -260,18 +268,25 @@ td.n{text-align:right;white-space:nowrap}
 
 <section class="view band" id="v-squadra" hidden>
  <h1>La squadra</h1>
- <p class="lead">La rosa che compare nei menu. Ogni giocatore sceglie il proprio nome quando lascia il feedback.</p>
+ <p class="lead">Chi fa parte della squadra. Ognuno entra nell'app con il proprio codice personale e vede solo i propri dati; i coach vedono tutto.</p>
  <form class="sheet" id="r-form" novalidate style="margin-bottom:26px">
   <div class="row2">
    <label>Nome<input id="r-name" autocomplete="off" placeholder="Nome e cognome"></label>
-   <label>Numero<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
-   <label>Ruolo<select id="r-role"><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
+   <label>Coach o giocatore?<select id="r-kind" required><option value="">Scegli…</option><option value="giocatore">Giocatore</option><option value="coach">Coach</option></select></label>
+   <label id="r-numl">Numero<input id="r-num" type="number" inputmode="numeric" min="0" max="99"></label>
+   <label id="r-rolel">Ruolo<select id="r-role"><option>Attacco</option><option>Centrocampo</option><option>Difesa</option><option>Portiere</option></select></label>
   </div>
-  <div class="actions"><button class="btn primary" type="submit">Aggiungi alla rosa</button><p class="msg" id="r-msg" role="status"></p></div>
+  <div class="actions"><button class="btn primary" type="submit">Aggiungi alla squadra</button><p class="msg" id="r-msg" role="status"></p></div>
  </form>
+ <div class="ai" id="r-code" hidden style="margin:0 0 26px;max-width:760px">
+  <p style="margin:0 0 6px" id="r-code-who"></p>
+  <p style="margin:0 0 12px;font:700 34px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em" id="r-code-val"></p>
+  <p class="hint" style="margin:0 0 12px">Mandalo solo a questa persona. Funziona una volta sola: chi lo usa entra con il suo nome. Il codice non verrà più mostrato.</p>
+  <div class="actions"><button class="btn primary" type="button" id="r-code-share">Condividi messaggio</button><button class="btn" type="button" id="r-code-copy">Copia messaggio</button><button class="btn ghost" type="button" id="r-code-x">Fatto</button><p class="msg" id="r-code-msg" role="status"></p></div>
+ </div>
  <div class="scroll"><table class="stack" id="r-table"></table></div>
  <h2 style="margin-top:32px">Staff</h2>
- <p class="hint" style="margin-bottom:10px">I nomi che compaiono in “Chi sei” all'accesso staff. Un nuovo coach si aggiunge da solo scegliendo “Altro” al primo accesso.</p>
+ <p class="hint" style="margin-bottom:10px">I coach della squadra: vedono i dati di tutti. Per aggiungerne uno, inseriscilo qui sopra come “Coach” e mandagli il suo codice.</p>
  <div class="chips" id="r-staff"></div>
  <div class="actions" style="margin-top:20px"><button class="btn ghost" type="button" id="r-demo" hidden>Elimina i dati di esempio</button><p class="msg" id="r-dmsg" role="status"></p></div>
 </section>
@@ -303,6 +318,11 @@ const st={players:[],sessions:[],feedback:[],raw:[]};
 let db=null,sample=null,dict=null,user=null,canWrite=true,imgOK=false;
 const wantCoach=ls.get('cb.role')==='coach';
 let role='player';
+/* chi è collegato a questo telefono (dal codice personale) */
+const me=()=>window.cbAuth&&cbAuth.current()||null;
+const myPid=()=>(me()||{}).player_id||'';
+const isCoach=()=>!!(me()&&me().coach);
+let access=new Map();
 const note=t=>{const n=$('#note');n.textContent=t||'';n.hidden=!t};
 ls.del=k=>{try{localStorage.removeItem(k)}catch(e){}};
 
@@ -336,6 +356,7 @@ async function migrate(){if(!ckey)return;
  if(staff&&staff.pub)for(const d of st.raw.filter(x=>x.author!=='coach'&&!x.sealed&&(x.comment||x.ai))){const doc=Object.assign({},d);delete doc.id;delete doc.comment;delete doc.ai;doc.hasComment=!!d.comment;doc.sealed=await sealFor({comment:d.comment||'',ai:d.ai||null},staff.pub);try{await write('feedback/'+d.id,doc)}catch(e){}}for(const d of st.raw.filter(x=>x.author==='coach'&&!x.enc)){const doc={sessionId:d.sessionId,playerId:d.playerId,author:'coach',enc:await seal({r:d.r||{},comment:d.comment||'',ai:d.ai||null,coach:d.coach||''},ckey),createdAt:d.createdAt||Date.now(),updatedAt:Date.now()};if(d.demo)doc.demo=true;try{await write('feedback/'+d.id,doc)}catch(e){}}}
 let setup=false;
 function openGate(){const g=$('#gate'),m=$('#g-msg');setMsg(m,'');$('#g-pw').value='';$('#g-pw2').value='';
+ if(!isCoach()){note('Solo i coach possono entrare nell\'area staff.');return}
  if(!db){note('I dati non sono raggiungibili: controlla la connessione e ricarica la pagina.');return}
  if(!staffLoaded){note('Sto ancora caricando i dati, riprova tra un attimo.');return}
  setup=!staff;const names=staff&&Array.isArray(staff.coaches)?staff.coaches:[];
@@ -344,8 +365,8 @@ function openGate(){const g=$('#gate'),m=$('#g-msg');setMsg(m,'');$('#g-pw').val
  $('#g-pw2l').hidden=!setup;$('#g-go').textContent=setup?'Attiva e entra':'Entra';
  $('#g-who').innerHTML=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__other">Altro (scrivi il nome)</option>';
  if(names.includes(coachName))$('#g-who').value=coachName;else if(!names.length)$('#g-who').value='__other';
- $('#g-otherl').hidden=$('#g-who').value!=='__other';$('#g-rem').checked=!!ls.get('cb.pw');
- g.hidden=false;(setup||$('#g-who').value==='__other'?$('#g-other'):$('#g-pw')).focus()}
+ $('#g-who').closest('label').hidden=true;$('#g-otherl').hidden=true;$('#g-rem').checked=!!ls.get('cb.pw');
+ g.hidden=false;$('#g-pw').focus()}
 $('#g-who').addEventListener('change',()=>{$('#g-otherl').hidden=$('#g-who').value!=='__other'});
 $('#g-x').addEventListener('click',()=>{$('#gate').hidden=true});
 $('#gate').addEventListener('keydown',e=>{if(e.key==='Escape')$('#gate').hidden=true});
@@ -356,7 +377,7 @@ async function login(name,pw,remember,silent){
  ckey=key;coachName=name;ls.set('cb.coach',name);if(remember)ls.set('cb.pw',pw);else if(!silent)ls.del('cb.pw');
  const names=Array.isArray(staff.coaches)?staff.coaches:[];if(name&&!names.includes(name))write('config/staff',{coaches:[...names,name].slice(0,40)},'update').catch(()=>{});
  setRole('coach');await refreshFB();migrate()}
-$('#g-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#g-msg');const who=$('#g-who').value;const name=(who==='__other'?$('#g-other').value:who).trim().slice(0,40);const pw=$('#g-pw').value;
+$('#g-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#g-msg');const name=String((me()||{}).name||'Coach').trim().slice(0,40);const pw=$('#g-pw').value;
  if(!name)return setMsg(m,'Scrivi il tuo nome.','err');if(!pw)return setMsg(m,'Inserisci la password.','err');
  const b=$('#g-go');b.disabled=true;
  try{if(setup){if(!(user&&await user.isOwner().catch(()=>false)))throw'notowner';if(pw.length<6)throw'short';if(pw!==$('#g-pw2').value)throw'mismatch';
@@ -365,7 +386,7 @@ $('#g-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#
   await login(name,pw,$('#g-rem').checked);$('#gate').hidden=true}
  catch(er){setMsg(m,er==='badpw'?'Password errata.':er==='short'?'Usa almeno 6 caratteri.':er==='mismatch'?'Le due password non coincidono.':er==='notowner'?'Solo chi ha creato l\'app può attivare l\'area staff.':errMsg(er),'err')}finally{b.disabled=false}});
 $('#logout').addEventListener('click',()=>{ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();setRole('player');refreshFB()});
-function tryAuto(){const pw=ls.get('cb.pw');if(!ckey&&staff&&pw&&wantCoach&&!tryAuto.done){tryAuto.done=1;login(coachName,pw,true,true).catch(()=>{ls.del('cb.pw')})}}
+function tryAuto(){const pw=ls.get('cb.pw');if(!ckey&&staff&&pw&&wantCoach&&isCoach()&&!tryAuto.done){tryAuto.done=1;login(coachName,pw,true,true).catch(()=>{ls.del('cb.pw')})}}
 
 /* ---------- helpers on data ---------- */
 const pName=id=>{const p=st.players.find(x=>x.id===id);return p?(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name:'Giocatore rimosso'};
@@ -378,12 +399,12 @@ const ALW=['dolor','male al','male alla','fastidi','infortun','caviglia','ginocc
 function lexAI(t){t=(t||'').toLowerCase();let p=0,n=0;LEX.pos.forEach(w=>{if(t.includes(w))p++});LEX.neg.forEach(w=>{if(t.includes(w))n++});const s=p+n?(p-n)/(p+n):0;return{sentiment:Math.max(-1,Math.min(1,s*.8)),themes:[],areas:{},alert:ALW.some(w=>t.includes(w)),summary:'',src:'base'}}
 function cleanAI(v){v=v&&typeof v==='object'?v:{};const cl=x=>typeof x==='number'&&isFinite(x)?Math.max(-1,Math.min(1,x)):null;const areas={};AR.forEach(a=>{const x=cl(v.areas&&v.areas[a.k]);if(x!=null)areas[a.k]=x});return{sentiment:cl(v.sentiment)??0,themes:(Array.isArray(v.themes)?v.themes:[]).filter(x=>typeof x==='string').map(x=>x.trim().toLowerCase().slice(0,30)).filter(Boolean).slice(0,3),areas,alert:!!v.alert,summary:typeof v.summary==='string'?v.summary.slice(0,120):'',src:'ai'}}
 async function write(path,data,mode){if(!db)throw{code:'nodb'};try{return mode==='update'?await db.doc(path).update(data):mode==='delete'?await db.doc(path).delete():await db.doc(path).set(data)}catch(e){if(e&&e.code==='invalid_argument'&&mode!=='update'){canWrite=false;note('Il server ha rifiutato il salvataggio: ricarica la pagina e riprova.')}throw e}}
-const errMsg=e=>e&&e.code==='nodb'?'Dati non raggiungibili: controlla la connessione.':e&&e.code==='quota_exceeded'?'Dati troppo grandi: accorcia il testo o togli qualche esercizio.':'Salvataggio non riuscito, riprova.';
+const errMsg=e=>e&&e.code==='nodb'?'Dati non raggiungibili: controlla la connessione.':e&&e.code==='permission_denied'?'Non hai i permessi per questa azione.':e&&e.code==='quota_exceeded'?'Dati troppo grandi: accorcia il testo o togli qualche esercizio.':'Salvataggio non riuscito, riprova.';
 const setMsg=(el,t,k)=>{el.textContent=t;el.className='msg'+(k?' '+k:'')};
 
 /* ---------- role + routing ---------- */
 const VIEWS=['dashboard','allenamento','feedback','storico','squadra'],CO=['allenamento','squadra'];
-function setRole(r){if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();route()}
+function setRole(r){if(r==='coach'&&!isCoach())r='player';if(r==='coach'&&!ckey)return openGate();role=r;ls.set('cb.role',r);$('#fb-player').closest('label').hidden=r!=='coach';$('#d-player').hidden=r!=='coach';$('#logout').hidden=r!=='coach';$$('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===r)));$$('.tabs .co').forEach(a=>a.hidden=r!=='coach');$('#tab-fb').textContent=r==='coach'?'Valuta un giocatore':'Il mio feedback';buildForm();syncSelects();renderDash();route()}
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v)||(role!=='coach'&&CO.includes(v)))v=role==='coach'?'dashboard':'feedback';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='dashboard')drawTrend()}
 $$('.role button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.role==='player'&&ckey){ckey=null;spriv=null;ls.del('cb.pw');decCache.clear();refreshFB()}setRole(b.dataset.role)}));
 addEventListener('hashchange',route);
@@ -426,11 +447,11 @@ function syncSelects(){
  const ss=sessSorted(),pp=playersSorted();
  const fsS=$('#fb-session'),fsP=$('#fb-player');const os=fsS.value,op=fsP.value;
  fill(fsS,ss.map(s=>[s.id,dShort(s.date)+' · '+(s.title||'Allenamento')]),fsS.value||(ss[0]&&ss[0].id)||'',ss.length?'':'Nessun allenamento ancora');
- fill(fsP,pp.map(p=>[p.id,(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name]),fsP.value||(role!=='coach'?ls.get('cb.me'):'')||'','Scegli il nome…');
+ fill(fsP,pp.map(p=>[p.id,(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+p.name]),role==='coach'?fsP.value:myPid(),'Scegli il nome…');
  if(fsS.value!==os||fsP.value!==op)loadExisting();
- const dp=$('#d-player');fill(dp,pp.map(p=>[p.id,p.name]),role==='coach'?dp.value:(ls.get('cb.me')||''),role==='coach'?'Tutta la squadra':'Scegli il tuo nome…')}
+ const dp=$('#d-player');fill(dp,pp.map(p=>[p.id,p.name]),role==='coach'?dp.value:myPid(),role==='coach'?'Tutta la squadra':'Scegli il tuo nome…')}
 $('#fb-session').addEventListener('change',loadExisting);
-$('#fb-player').addEventListener('change',()=>{if(role!=='coach')ls.set('cb.me',$('#fb-player').value);loadExisting()});
+$('#fb-player').addEventListener('change',loadExisting);
 $('#fb-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#fb-msg');const s=$('#fb-session').value,p=$('#fb-player').value,c=$('#fb-comment').value.trim();
  if(!s)return setMsg(m,'Scegli un allenamento.','err');if(!p)return setMsg(m,role==='coach'?'Scegli il giocatore.':'Scegli il tuo nome.','err');
  const r={};RK.forEach(k=>{if(fsx.r[k]!==undefined)r[k]=fsx.r[k]});if(!Object.values(r).some(v=>v)&&!c)return setMsg(m,'Rispondi ad almeno una domanda o lascia un commento.','err');
@@ -538,7 +559,7 @@ function drawTrend(){const s=$('#tr-svg');if(!s||$('#v-dashboard').hidden)return
  const every=Math.max(1,Math.ceil(n/Math.max(2,Math.floor((W-L-R)/70))));trend.forEach((p,i)=>{if(i%every===0||i===n-1&&n<4)o+=`<text x="${xs(i)}" y="${H-8}" text-anchor="middle" font-size="13" fill="var(--soft)">${esc(dShort(p.d))}</text>`});
  [['c','var(--green)'],['x','var(--red)'],['g','var(--ink)']].forEach(([k,c])=>{let d='',pen=false;trend.forEach((p,i)=>{if(p[k]==null){pen=false;return}d+=(pen?'L':'M')+xs(i).toFixed(1)+' '+ys(p[k]).toFixed(1);pen=true});o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`+trend.map((p,i)=>p[k]==null?'':`<circle cx="${xs(i)}" cy="${ys(p[k])}" r="4.5" fill="${c}"><title>${esc(dShort(p.d))}: ${f1(p[k])}</title></circle>`).join('')});s.innerHTML=o}
 const roTr=new ResizeObserver(drawTrend);roTr.observe($('#tr-fig'));
-['#d-range','#d-player','#d-src'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='#d-player'&&role!=='coach')ls.set('cb.me',$(id).value);renderDash()}));
+['#d-range','#d-player','#d-src'].forEach(id=>$(id).addEventListener('change',renderDash));
 $('#d-ai').addEventListener('click',async()=>{const m=$('#d-aimsg'),o=$('#d-aiout');if(!sample)return setMsg(m,'L\'AI non è disponibile in questa vista.','err');
  const pid=$('#d-player').value,S=st.sessions.filter(inRange).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const sid=new Set(S.map(s=>s.id));const F=st.feedback.filter(f=>sid.has(f.sessionId)&&(!pid||f.playerId===pid));
  if(!F.length)return setMsg(m,'Servono almeno alcuni feedback.','err');
@@ -565,25 +586,75 @@ $('#h-list').addEventListener('click',async e=>{const t=e.target.closest('button
   const id=t.dataset.delsess;t.disabled=true;try{for(const f of st.raw.filter(f=>f.sessionId===id))await write('feedback/'+f.id,null,'delete');await write('sessions/'+id,null,'delete');open.delete(id)}catch(er){note(errMsg(er))}}});
 
 /* ---------- roster ---------- */
-function renderRoster(){const pp=playersSorted();
- $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Ruolo</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);return`<tr><td class="n">${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role)}</td><td class="n">${g.length}</td><td><span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span></td><td><div class="actions"><button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button><button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button></div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La rosa è vuota: aggiungi il primo giocatore.</td></tr></tbody>';
- $('#r-demo').hidden=!(st.players.some(x=>x.demo)||st.sessions.some(x=>x.demo)||st.raw.some(x=>x.demo));renderStaff()}
-function renderStaff(){const n=staff&&Array.isArray(staff.coaches)?staff.coaches:[];$('#r-staff').innerHTML=n.length?n.map((x,i)=>`<span class="chip"><b>${esc(x)}</b>${x===coachName?' (tu)':`<button type="button" class="chip" style="min-height:30px;padding:0 10px" data-dels="${i}">Togli</button>`}</span>`).join(''):'<p class="empty">Nessun coach registrato.</p>'}
-$('#r-staff').addEventListener('click',async e=>{const b=e.target.closest('[data-dels]');if(!b||!staff)return;const n=[...staff.coaches];n.splice(+b.dataset.dels,1);try{await write('config/staff',{coaches:n},'update')}catch(er){note(errMsg(er))}});
-$('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#r-msg'),n=$('#r-name').value.trim();if(!n)return setMsg(m,'Scrivi il nome.','err');
- const num=$('#r-num').value;try{await write('players/'+db.collection('players').doc().id,{name:n.slice(0,60),num:num===''?null:+num,role:$('#r-role').value,createdAt:Date.now()});$('#r-name').value='';$('#r-num').value='';setMsg(m,n+' aggiunto alla rosa.','ok');$('#r-name').focus()}catch(er){setMsg(m,errMsg(er),'err')}});
+function renderRoster(){renderRosterTable();
+ $('#r-demo').hidden=!(st.players.some(x=>x.demo)||st.sessions.some(x=>x.demo)||st.raw.some(x=>x.demo));renderStaff();loadAccess()}
+const accessPill=id=>{const a=access.get(id);return !a?'<span class="empty">—</span>':a.active?'<span class="pill" style="--c:var(--green)">Entrato</span>':a.pending?'<span class="pill" style="--c:var(--yellow);--fg:#15171c">Codice inviato</span>':'<span class="pill" style="--c:var(--line);--fg:var(--ink)">Nessun codice</span>'};
+function renderRosterTable(){const pp=playersSorted(),mine=myPid();
+ $('#r-table').innerHTML=pp.length?`<thead><tr><th>N.</th><th>Nome</th><th>Tipo</th><th>Ruolo</th><th>Accesso</th><th>Feedback</th><th>Sentiment</th><th></th></tr></thead><tbody>${pp.map(p=>{const co=!!p.staff,self=p.id===mine,a=access.get(p.id);const g=st.feedback.filter(f=>f.playerId===p.id&&f.author==='player');const se=avg(g.map(sentOf)),c=sc(se);
+  return`<tr><td class="n" data-l="N.">${co?'':esc(p.num??'')}</td><td data-l="Nome"><b>${esc(p.name)}</b>${self?' (tu)':''}</td><td data-l="Tipo">${co?'<span class="pill" style="--c:var(--ink);--fg:var(--bg)">Coach</span>':'Giocatore'}</td><td data-l="Ruolo">${co?'':esc(p.role)}</td><td data-l="Accesso">${accessPill(p.id)}</td><td class="n" data-l="Feedback">${co?'':g.length}</td><td data-l="Sentiment">${co?'':`<span class="pill" style="--c:${c[0]};--fg:${c[1]}">${fs(se)}</span>`}</td><td><div class="actions">${self?`<button class="chip" type="button" data-code="${esc(p.id)}">Codice per un altro mio telefono</button>`:`<button class="chip" type="button" data-code="${esc(p.id)}">${a&&(a.active||a.pending)?'Nuovo codice':'Crea codice'}</button><button class="chip" type="button" data-kind="${esc(p.id)}">${co?'Rendi giocatore':'Rendi coach'}</button>`}${co?'':`<button class="chip" type="button" data-see="${esc(p.id)}">Dashboard</button>`}${self?'':`<button class="chip" type="button" data-delp="${esc(p.id)}">Rimuovi</button>`}</div></td></tr>`}).join('')}</tbody>`:'<tbody><tr><td class="empty">La squadra è vuota: aggiungi il primo giocatore.</td></tr></tbody>'}
+let accessT=null;
+function loadAccess(){if(!isCoach()||!window.cbAuth||role!=='coach')return;clearTimeout(accessT);accessT=setTimeout(async()=>{try{const rows=await cbAuth.rosterStatus();access=new Map(rows.map(r=>[r.player_id,r]));renderRosterTable()}catch(e){}},250)}
+function renderStaff(){const n=playersSorted().filter(p=>p.staff);$('#r-staff').innerHTML=n.length?n.map(p=>`<span class="chip"><b>${esc(p.name)}</b>${p.id===myPid()?' (tu)':''}</span>`).join(''):'<p class="empty">Nessun coach in squadra.</p>'}
+/* codice personale appena creato: si mostra una volta sola */
+let codeMsg='';
+function showCode(p,code){codeMsg=`Ciao ${p.name}! Questo è il tuo codice personale per The Coach Buddy: ${code}\nApri ${location.origin+location.pathname} e inseriscilo. Funziona una volta sola: non girarlo a nessuno.`;
+ $('#r-code-who').textContent='Codice personale di '+p.name+(p.staff?' (coach)':'');$('#r-code-val').textContent=code;setMsg($('#r-code-msg'),'');$('#r-code').hidden=false;$('#r-code').scrollIntoView({behavior:'smooth',block:'center'})}
+async function makeCode(p){const code=await cbAuth.createInvite(p.id);showCode(p,code);loadAccess()}
+$('#r-code-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codeMsg);setMsg($('#r-code-msg'),'Messaggio copiato: incollalo su WhatsApp.','ok')}catch(e){setMsg($('#r-code-msg'),'Copia non riuscita: scrivi il codice a mano.','err')}});
+$('#r-code-share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({text:codeMsg})}catch(e){}}else $('#r-code-copy').click()});
+$('#r-code-x').addEventListener('click',()=>{$('#r-code').hidden=true;$('#r-code-val').textContent='';codeMsg=''});
+const kindSync=()=>{const co=$('#r-kind').value==='coach';$('#r-numl').hidden=co;$('#r-rolel').hidden=co};
+$('#r-kind').addEventListener('change',kindSync);
+$('#r-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#r-msg'),n=$('#r-name').value.trim(),kind=$('#r-kind').value;if(!n)return setMsg(m,'Scrivi il nome.','err');
+ if(!kind)return setMsg(m,'Indica se è un coach o un giocatore.','err');
+ const co=kind==='coach',num=$('#r-num').value,id=db.collection('players').doc().id;
+ const doc={name:n.slice(0,60),num:co||num===''?null:+num,role:co?'Staff':$('#r-role').value,staff:co,createdAt:Date.now()};
+ try{await write('players/'+id,doc);$('#r-name').value='';$('#r-num').value='';$('#r-kind').value='';kindSync();setMsg(m,n+' aggiunto alla squadra.','ok');
+  try{await makeCode(Object.assign({id},doc))}catch(er){setMsg(m,n+' aggiunto, ma il codice non è stato creato: usa “Crea codice” nella tabella.','err')}}catch(er){setMsg(m,errMsg(er),'err')}});
 $('#r-table').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.see){$('#d-player').value=t.dataset.see;renderDash();location.hash='dashboard';return}
+ if(t.dataset.code){const p=st.players.find(x=>x.id===t.dataset.code),a=access.get(t.dataset.code);if(!p)return;
+  if(a&&a.active&&p.id!==myPid()&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi? Il suo telefono verrà scollegato';return}
+  t.disabled=true;try{await makeCode(p)}catch(er){note('Codice non creato: riprova.')}finally{t.disabled=false}return}
+ if(t.dataset.kind){const p=st.players.find(x=>x.id===t.dataset.kind);if(!p)return;
+  if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent=p.staff?'Confermi? Vedrà solo i suoi dati':'Confermi? Vedrà i dati di tutti';return}
+  try{await write('players/'+p.id,p.staff?{staff:false,role:'Attacco'}:{staff:true,role:'Staff'},'update')}catch(er){note(errMsg(er))}return}
  if(t.dataset.delp){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confermi?';return}try{await write('players/'+t.dataset.delp,null,'delete')}catch(er){note(errMsg(er))}}});
 $('#r-demo').addEventListener('click',async()=>{const b=$('#r-demo'),m=$('#r-dmsg');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confermi? Restano solo i tuoi dati';return}
  b.disabled=true;setMsg(m,'Pulizia in corso…');try{for(const c of ['feedback','sessions','players'])for(const d of (c==='feedback'?st.raw:st[c]).filter(x=>x.demo))await write(c+'/'+d.id,null,'delete');setMsg(m,'Dati di esempio eliminati.','ok')}catch(er){setMsg(m,errMsg(er),'err')}finally{b.disabled=false;b.dataset.sure='';b.textContent='Elimina i dati di esempio'}});
 
 /* ---------- boot ---------- */
 function renderAll(){syncSelects();renderDash();renderHist();renderRoster()}
+/* ---------- ingresso con il codice personale ---------- */
+let entryDone=null;
+function entryMode(setup){$('#entry').dataset.mode=setup?'setup':'code';
+ $('#e-title').textContent=setup?'Primo avvio':'Entra in Coach Buddy';
+ $('#e-lead').textContent=setup?'Nessuno è ancora entrato nell\'app. Se sei il coach, scrivi il tuo nome: diventi il primo coach e potrai creare i codici per tutta la squadra.':'Inserisci il codice personale che ti ha mandato il coach. Serve una volta sola su questo telefono.';
+ $('#e-codel').hidden=setup;$('#e-namel').hidden=!setup;$('#e-switch').hidden=!setup;$('#e-go').textContent=setup?'Attiva come coach':'Entra'}
+function showEntry(msg,blocked,setup){entryMode(!!setup);$('#entry').hidden=false;$('#e-go').disabled=!!blocked;setMsg($('#e-msg'),msg||'',msg?'err':'');if(!blocked)(setup?$('#e-name'):$('#e-code')).focus()}
+$('#e-switch').addEventListener('click',()=>{entryMode(false);setMsg($('#e-msg'),'');$('#e-code').focus()});
+$('#e-form').addEventListener('submit',async e=>{e.preventDefault();const m=$('#e-msg'),b=$('#e-go'),setup=$('#entry').dataset.mode==='setup';
+ b.disabled=true;
+ try{if(setup){const n=$('#e-name').value.trim();if(!n)return setMsg(m,'Scrivi il tuo nome.','err');await cbAuth.claimFirstCoach(n.slice(0,60))}
+  else{const c=$('#e-code').value.trim();if(c.replace(/[^A-Za-z0-9]/g,'').length!==8)return setMsg(m,'Il codice ha 8 caratteri, per esempio ABCD-1234.','err');await cbAuth.redeem(c)}
+  if(!me())throw{code:'nome'};$('#entry').hidden=true;$('#e-code').value='';if(entryDone){const f=entryDone;entryDone=null;f(true)}}
+ catch(er){if(setup&&er&&er.code==='42501'){entryMode(false);setMsg(m,'L\'app è già stata attivata: chiedi al coach il tuo codice personale.','err')}
+  else setMsg(m,er&&er.code==='P0002'?'Codice non valido o già usato. Chiedi al coach un codice nuovo.':'Non è andata: controlla la connessione e riprova.','err')}
+ finally{b.disabled=false}});
+async function enter(){
+ if(!window.cbAuth){note('Non riesco a caricare l\'app: ricarica la pagina.');return false}
+ try{await cbAuth.ensureSession()}catch(e){showEntry(e&&e.code==='anon_disabled'?'L\'accesso all\'app non è ancora attivo. Avvisa il coach.':'Non riesco a collegarmi: controlla la connessione e ricarica la pagina.',true);return false}
+ try{if(await cbAuth.me())return true}catch(e){showEntry('Non riesco a collegarmi: controlla la connessione e ricarica la pagina.',true);return false}
+ let setup=false;try{setup=await cbAuth.setupNeeded()}catch(e){}
+ return new Promise(res=>{entryDone=res;showEntry('',false,setup)})}
+function applyMe(){const m=me();$('#role-switch').hidden=!m.coach;$('#brand-sub').textContent='Lacrosse Milano Baggataway · '+m.name;setRole(m.coach&&role==='coach'?'coach':'player')}
+
 newSession();setRole('player');renderAll();
 (async()=>{
- const uP=claude.use('user').then(async u=>{user=u;if(u)uid=await u.id().catch(()=>null)}).catch(()=>{});
  claude.use('dictation').then(d=>{dict=d;setupDict()}).catch(()=>{});
+ if(!await enter())return;
+ applyMe();
+ const uP=claude.use('user').then(async u=>{user=u;if(u)uid=await u.id().catch(()=>null)}).catch(()=>{});
  claude.use('sample').then(async s=>{sample=s;if(!s){$('#d-ai').hidden=true;$('#se-ai').textContent='AI non disponibile';$('#se-photo').hidden=true;return}try{imgOK=!!(await s.limits()).images}catch(e){imgOK=false}$('#se-photo').hidden=!imgOK}).catch(()=>{});
  db=await claude.use('db').catch(()=>null);
  if(!db){note('I dati non sono raggiungibili: controlla la connessione e ricarica la pagina.');return}

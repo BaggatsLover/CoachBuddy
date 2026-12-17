@@ -16,18 +16,30 @@ l'andamento di difficoltà e comprensione, il sentiment dei commenti e le segnal
 
 Non serve nessuna installazione: è HTML e JavaScript puro.
 
-### Privacy
-- Le **valutazioni dei coach** sono cifrate nel browser con la password dello staff prima di essere salvate.
+### Chi vede cosa
+Ognuno entra con un **codice personale** creato dal coach (8 caratteri, si usa una volta sola).
+Il telefono resta collegato a quella persona; il database decide cosa mostrare:
+
+| | Giocatore | Coach |
+|---|---|---|
+| Allenamenti ed esercizi | sì | sì |
+| La propria scheda e i propri voti | sì | sì |
+| Nomi, voti e feedback degli altri | no | sì |
+
+- Chi è coach lo decide la squadra: quando si aggiunge una persona bisogna scegliere **Coach** o **Giocatore**.
+- **Nuovo codice** scollega il telefono che quella persona usava prima (utile se cambia telefono).
+- Le **valutazioni dei coach** sono in più cifrate con la password dello staff.
 - I **commenti dei giocatori** sono cifrati con la chiave pubblica dello staff: li leggono solo i coach.
   Il giocatore ritrova il proprio commento solo sul telefono da cui l'ha scritto.
-- I nomi della rosa, gli allenamenti e i voti numerici invece sono leggibili da chiunque abbia il link dell'app.
-- La chiave Anthropic **non** è mai nel sito né in questo repository.
+- La chiave Anthropic **non** è mai nel sito né in questo repository, e la funzione AI risponde solo a chi è entrato con un codice.
 
 ## Primo avvio
 
-1. Apri l'app, tocca **Coach** e scegli la password dello staff (almeno 6 caratteri).
-   Fallo subito: il primo che attiva l'area staff sceglie la password.
-2. Da **Squadra** aggiungi i giocatori.
+1. In Supabase deve essere attivo l'accesso anonimo:
+   **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+2. Il primo che apre l'app vede **Primo avvio**: scrive il proprio nome e diventa il primo coach.
+3. Tocca **Coach** ed entra con la password dello staff (o sceglila, se è la prima volta).
+4. Da **Squadra** aggiunge giocatori e coach: per ognuno compare il codice da mandare.
 
 ## Attivare l'intelligenza artificiale
 

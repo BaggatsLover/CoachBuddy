@@ -3,6 +3,19 @@
 // La chiave ANTHROPIC_API_KEY si imposta nei "Secrets" delle Edge Functions
 // di Supabase: non sta mai nel sito né su GitHub.
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+// risponde solo a chi è entrato nell'app con un codice personale valido
+async function isMember(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization");
+  if (!auth || !auth.startsWith("Bearer ")) return false;
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: auth } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await sb.rpc("cb_me");
+  return !error && Array.isArray(data) && data.length > 0;
+}
 
 const MODEL = "claude-opus-5-5";
 const MAX_PROMPT_CHARS = 30000;
@@ -51,6 +64,7 @@ Deno.serve(async (req: Request) => {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (body.ping) return reply(200, { ok: !!apiKey, images: true }, origin);
   if (!apiKey) return reply(503, { code: "not_configured" }, origin);
+  if (!(await isMember(req))) return reply(401, { code: "not_member" }, origin);
 
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
   if (!prompt || prompt.length > MAX_PROMPT_CHARS) return reply(400, { code: "invalid_argument" }, origin);

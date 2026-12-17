@@ -2,7 +2,8 @@
  * Offre all'app la stessa interfaccia che aveva dentro Claude (claude.use(...)),
  * ma usa:
  *  - db        → Supabase (tabella public.docs, aggiornata in tempo reale)
- *  - user      → un identificativo anonimo salvato su questo telefono
+ *  - user      → l'accesso anonimo di questo telefono, collegato a una persona
+ *                della rosa tramite il codice personale (window.cbAuth)
  *  - sample    → la funzione Supabase "ai" (Claude, con la chiave tenuta sul server)
  *  - dictation → la dettatura vocale del browser (dove disponibile)
  *
@@ -26,23 +27,88 @@
   };
   const splitPath = (p) => { const i = p.lastIndexOf('/'); return [p.slice(0, i), p.slice(i + 1)]; };
 
-  /* ---------------- user: anonimo, per telefono ---------------- */
-  let localUid = store.get('cb.uid');
-  if (!localUid) { localUid = randomId(20); store.set('cb.uid', localUid); }
+  /* ---------------- accesso: telefono anonimo + codice personale ---------------- */
+  const sb = window.supabase && window.supabase.createClient
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'cb.auth' },
+      })
+    : null;
+
+  let me = null; // { player_id, coach, name } della persona collegata a questo telefono
+  const rpcErr = (e) => ({ code: (e && e.code) || 'unavailable', message: (e && e.message) || '' });
+
+  const cbAuth = {
+    // crea (o riprende) l'accesso anonimo di questo telefono
+    async ensureSession() {
+      if (!sb) throw { code: 'unavailable' };
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) return data.session;
+      const r = await sb.auth.signInAnonymously();
+      if (r.error) {
+        const disabled = /anonymous/i.test(r.error.message || '') && /disabled/i.test(r.error.message || '');
+        throw { code: disabled ? 'anon_disabled' : 'unavailable', message: r.error.message };
+      }
+      return r.data.session;
+    },
+    async me() {
+      const { data, error } = await sb.rpc('cb_me');
+      if (error) throw rpcErr(error);
+      me = (data && data[0]) || null;
+      return me;
+    },
+    current: () => me,
+    async setupNeeded() {
+      const { data, error } = await sb.rpc('cb_setup_needed');
+      if (error) throw rpcErr(error);
+      return !!data;
+    },
+    async claimFirstCoach(name) {
+      const { error } = await sb.rpc('cb_claim_first_coach', { p_name: name });
+      if (error) throw rpcErr(error);
+      return cbAuth.me();
+    },
+    async redeem(code) {
+      const { data, error } = await sb.rpc('cb_redeem_invite', { p_code: code });
+      if (error) throw rpcErr(error);
+      me = (data && data[0]) || null;
+      return me;
+    },
+    async createInvite(playerId) {
+      const { data, error } = await sb.rpc('cb_create_invite', { p_player_id: playerId });
+      if (error) throw rpcErr(error);
+      return data;
+    },
+    async rosterStatus() {
+      const { data, error } = await sb.rpc('cb_roster_status');
+      if (error) throw rpcErr(error);
+      return data || [];
+    },
+    // scollega questo telefono: servirà di nuovo un codice
+    async leave() {
+      try { await sb.auth.signOut(); } catch (e) { /* già scollegato */ }
+      me = null;
+    },
+  };
+  window.cbAuth = cbAuth;
+
   const user = {
-    id: async () => localUid,
-    // non c'è un "proprietario": il primo che attiva l'area staff sceglie la password
-    isOwner: async () => true,
+    // serve solo a ritrovare sul telefono le copie dei propri commenti:
+    // chi aveva già usato l'app tiene il vecchio identificativo
+    id: async () => {
+      const old = store.get('cb.uid');
+      if (old) return old;
+      const { data } = await sb.auth.getSession();
+      return data && data.session ? data.session.user.id : null;
+    },
+    // l'area staff la attiva solo un coach
+    isOwner: async () => !!(me && me.coach),
   };
 
   /* ---------------- db: Supabase ---------------- */
-  const sb = window.supabase && window.supabase.createClient
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } })
-    : null;
-
   const toErr = (e) => {
     const msg = (e && e.message) || '';
-    const code = e && e.code === '23514' && /data_check|pg_column_size/.test(msg) ? 'quota_exceeded' : 'write_failed';
+    const code = e && e.code === '23514' && /data_check|pg_column_size/.test(msg) ? 'quota_exceeded'
+      : e && e.code === '42501' ? 'permission_denied' : 'write_failed';
     return { code, message: msg };
   };
 
@@ -187,17 +253,22 @@
 
   async function callAI(payload) {
     let resp;
+    const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) headers.Authorization = 'Bearer ' + data.session.access_token;
+    } catch (e) { /* senza accesso la funzione risponde solo al controllo iniziale */ }
     try {
       resp = await fetch(AI_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+        headers,
         body: JSON.stringify(payload),
       });
     } catch (e) { throw { code: 'unavailable' }; }
     let body = {};
     try { body = await resp.json(); } catch (e) { body = {}; }
     if (resp.status === 429) throw { code: 'rate_limited' };
-    if (resp.status === 503) throw { code: 'not_granted' };
+    if (resp.status === 503 || resp.status === 401) throw { code: 'not_granted' };
     if (!resp.ok) throw { code: body.code || 'unavailable' };
     return body;
   }
